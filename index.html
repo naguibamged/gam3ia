@@ -219,7 +219,7 @@
     input[type="date"],
     select {
       width: 100%;
-      padding: 9px 10px;
+      padding: 8px 10px;
       font-size: 15px;
       border: 1px solid var(--border);
       background: var(--input-bg);
@@ -229,8 +229,8 @@
 
     .row {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 8px;
       align-items: end;
     }
 
@@ -260,14 +260,14 @@
     }
 
     button {
-      padding: 9px 12px;
-      min-height: 40px;
+      padding: 8px 12px;
+      min-height: 38px;
       border: 1px solid var(--border);
       background: var(--card);
       color: var(--text);
       cursor: pointer;
       font-weight: 600;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       transition: background 0.15s;
       min-width: 0;
     }
@@ -298,9 +298,9 @@
     }
 
     button.sm {
-      padding: 6px 10px;
-      min-height: 36px;
-      font-size: 0.82rem;
+      padding: 6px 9px;
+      min-height: 34px;
+      font-size: 0.8rem;
     }
 
     .alert-warn {
@@ -310,7 +310,7 @@
       background: var(--warn-bg);
       color: var(--warn-text);
       border: 1px solid var(--warn-border);
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       font-weight: 600;
     }
 
@@ -321,8 +321,52 @@
       background: var(--danger-bg);
       color: var(--danger);
       border: 1px solid var(--danger-border);
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       font-weight: 600;
+    }
+
+    /* كروت توزيع الأدوار في الإنشاء والإعدادات */
+    .rounds-builder-list {
+      display: grid;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .round-config-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      background: var(--th-bg);
+      display: grid;
+      gap: 8px;
+    }
+
+    .round-config-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .round-share-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+      gap: 6px;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+
+    @media (max-width: 480px) {
+      .round-share-row {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+      .round-share-row > button {
+        grid-column: 1 / -1;
+      }
     }
 
     .manage-members-box {
@@ -381,7 +425,7 @@
       display: inline-block;
       padding: 2px 8px;
       border-radius: 999px;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 700;
     }
 
@@ -426,7 +470,6 @@
       color: var(--muted);
     }
 
-    /* عرض بطاقات للموبايل وجدول للشاشات العريضة */
     .mobile-members-list {
       display: grid;
       gap: 8px;
@@ -538,7 +581,7 @@
 
     .modal-box {
       width: 100%;
-      max-width: 540px;
+      max-width: 580px;
       max-height: 90vh;
       overflow-y: auto;
       background: var(--card);
@@ -648,7 +691,7 @@
     </section>
   </main>
 
-  <!-- Modal 0: إنشاء جمعية جديدة -->
+  <!-- Modal 0: إنشاء جمعية جديدة مع تقسيم كل دور -->
   <div class="modal-backdrop" id="newGam3iaModal" role="dialog" aria-modal="true" aria-labelledby="newGam3iaTitle">
     <div class="modal-box">
       <div class="modal-header">
@@ -662,14 +705,14 @@
             <input id="newGam3iaNameInput" type="text" placeholder="مثال: جمعية الأصدقاء" required />
           </div>
           <div>
-            <label for="newGam3iaAmountInput">قيمة القسط (ج.م)</label>
-            <input id="newGam3iaAmountInput" type="number" min="1" step="any" value="1000" required />
+            <label for="newGam3iaAmountInput">إجمالي قيمة الدور (ج.م)</label>
+            <input id="newGam3iaAmountInput" type="number" min="1" step="any" value="14500" required />
           </div>
         </div>
         <div class="row" style="margin-top: 10px;">
           <div>
-            <label for="newGam3iaPlacesInput">عدد الأماكن / الفترات</label>
-            <input id="newGam3iaPlacesInput" type="number" min="1" value="10" required />
+            <label for="newGam3iaPlacesInput">عدد الأدوار / الفترات</label>
+            <input id="newGam3iaPlacesInput" type="number" min="1" max="60" value="12" required />
           </div>
           <div>
             <label for="newGam3iaUnitInput">نوع الفترة</label>
@@ -684,9 +727,13 @@
             <input id="newGam3iaStartInput" type="date" required />
           </div>
         </div>
-        <p class="sub" style="margin-top: 10px; margin-bottom: 0;">
-          بعد إنشاء الجمعية ستتمكن من إضافة أعضاء حتى اكتمال عدد الأماكن المحدد.
-        </p>
+
+        <div class="manage-members-box">
+          <h3 style="margin: 0 0 4px; font-size: 0.95rem;">تقسيم كل دور على الأشخاص وحصص الاستلام</h3>
+          <div class="sub">يمكن إضافة شخص واحد أو أكثر في كل دور وتحديد قسط الدفع لكل شخص، وسيُحسب نصيبه في الاستلام تلقائياً بنفس النسبة.</div>
+          <div class="rounds-builder-list" id="newGam3iaRoundsList"></div>
+        </div>
+
         <div class="modal-actions-row">
           <button class="primary" type="submit" style="flex: 1;">إنشاء الجمعية</button>
           <button type="button" data-close-modal="newGam3iaModal">إلغاء</button>
@@ -695,7 +742,7 @@
     </div>
   </div>
 
-  <!-- Modal 1: إعدادات الجمعية وتبديل/نقل/حذف الأعضاء -->
+  <!-- Modal 1: إعدادات الجمعية وتقسيم الأدوار وتبديل/نقل/حذف الأعضاء -->
   <div class="modal-backdrop" id="gam3iaSettingsModal" role="dialog" aria-modal="true" aria-labelledby="gam3iaSettingsTitle">
     <div class="modal-box">
       <div class="modal-header">
@@ -709,14 +756,14 @@
             <input id="titleInput" type="text" required />
           </div>
           <div>
-            <label for="amountInput">القسط في الفترة (ج.م)</label>
+            <label for="amountInput">إجمالي قيمة الدور (ج.م)</label>
             <input id="amountInput" type="number" min="1" step="any" required />
           </div>
         </div>
         <div class="row" style="margin-top: 10px;">
           <div>
-            <label for="totalPlacesInput">عدد الأماكن / الفترات</label>
-            <input id="totalPlacesInput" type="number" min="1" required />
+            <label for="totalPlacesInput">عدد الأدوار / الفترات</label>
+            <input id="totalPlacesInput" type="number" min="1" max="60" required />
           </div>
           <div>
             <label for="periodUnitInput">نوع الفترة</label>
@@ -733,7 +780,7 @@
         </div>
 
         <div class="alert-warn">
-          ⚠️ تحذير مهم: تغيير عدد الأماكن في منتصف الجمعية سيغير إجمالي المبلغ المستحق وقد يسبب عدم تطابق أو أخطاء في حسابات الأدوار السابقة واللاحقة.
+          ⚠️ تحذير مهم: تغيير عدد الأدوار أو قيمة الدور في منتصف الجمعية قد يؤثر على حسابات الأدوار والمدفوعات السابقة.
         </div>
 
         <div class="modal-actions-row">
@@ -743,7 +790,13 @@
       </form>
 
       <div class="manage-members-box">
-        <h3 style="margin: 0 0 4px; font-size: 0.95rem;">إدارة أدوار الأعضاء وحذفهم</h3>
+        <h3 style="margin: 0 0 4px; font-size: 0.95rem;">كروت الأدوار وتوزيع الأشخاص (الدفع والاستلام)</h3>
+        <div class="sub">عدّل أسماء المشاركين وحصص الدفع في كل دور، وسيتم حساب حصة كل شخص في الاستلام تلقائياً.</div>
+        <div class="rounds-builder-list" id="settingsRoundsList"></div>
+      </div>
+
+      <div class="manage-members-box">
+        <h3 style="margin: 0 0 4px; font-size: 0.95rem;">تبديل ونقل وحذف الأعضاء</h3>
         <div class="sub">يمكنك تبديل دور عضو مع شخص آخر، أو نقله إلى دور محدد مع إزاحة الباقي، أو حذفه.</div>
         <div id="settingsMembersList"></div>
       </div>
@@ -756,9 +809,6 @@
       <div class="modal-header">
         <h2 id="addMemberTitle">👤 إضافة عضو للجمعية</h2>
         <button type="button" class="close-btn" data-close-modal="addMemberModal" aria-label="إغلاق">✕</button>
-      </div>
-      <div id="fullPlacesNotice" class="alert-danger" style="display: none;">
-        ⛔ اكتمل عدد الأماكن المحدد لهذه الجمعية ولا يمكن إضافة عضو جديد في منتصف الطريق.
       </div>
       <form id="memberForm">
         <div>
@@ -775,6 +825,10 @@
           <div>
             <label for="payoutRoundInput">دور القبض (رقم الفترة)</label>
             <input id="payoutRoundInput" type="number" min="1" required />
+          </div>
+          <div>
+            <label for="memberShareAmountInput">قسط الدفع في الدور (ج.م)</label>
+            <input id="memberShareAmountInput" type="number" min="0" step="any" required />
           </div>
         </div>
         <p class="sub" id="placesQuotaText" style="margin-top: 10px; margin-bottom: 0;"></p>
@@ -889,12 +943,19 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "gam3ia_periods_ar_v12";
+    const STORAGE_KEY = "gam3ia_periods_ar_v13";
     const THEME_KEY = "gam3ia_theme_v1";
 
     let pendingConfirmAction = null;
     let activeSwapSourceId = null;
     let activeShiftSourceId = null;
+
+    // مسودة إنشاء جمعية جديدة (أدوار متعددة الأشخاص)
+    let draftNewGam3ia = {
+      places: 12,
+      roundAmount: 14500,
+      rounds: []
+    };
 
     function showConfirmModal(title, message, onConfirm) {
       document.getElementById("confirmModalTitle").textContent = title;
@@ -907,6 +968,46 @@
       document.getElementById("noticeModalTitle").textContent = title;
       document.getElementById("noticeModalMessage").textContent = message;
       openModal("noticeModal");
+    }
+
+    function buildDefaultRounds(places, roundAmount) {
+      const count = Math.max(1, Number(places) || 1);
+      const amt = Math.max(1, Number(roundAmount) || 1000);
+      const rounds = [];
+      for (let r = 1; r <= count; r++) {
+        rounds.push({
+          round: r,
+          shares: [
+            { id: crypto.randomUUID(), name: "", payAmount: amt }
+          ]
+        });
+      }
+      return rounds;
+    }
+
+    function syncDraftRoundsCount(places, roundAmount) {
+      const count = Math.max(1, Math.min(60, Number(places) || 1));
+      const amt = Math.max(1, Number(roundAmount) || 1000);
+      if (!Array.isArray(draftNewGam3ia.rounds) || draftNewGam3ia.rounds.length === 0) {
+        draftNewGam3ia.rounds = buildDefaultRounds(count, amt);
+        return;
+      }
+      while (draftNewGam3ia.rounds.length < count) {
+        const nextR = draftNewGam3ia.rounds.length + 1;
+        draftNewGam3ia.rounds.push({
+          round: nextR,
+          shares: [{ id: crypto.randomUUID(), name: "", payAmount: amt }]
+        });
+      }
+      if (draftNewGam3ia.rounds.length > count) {
+        draftNewGam3ia.rounds = draftNewGam3ia.rounds.slice(0, count);
+      }
+      draftNewGam3ia.rounds.forEach((rd, idx) => {
+        rd.round = idx + 1;
+        if (!Array.isArray(rd.shares) || rd.shares.length === 0) {
+          rd.shares = [{ id: crypto.randomUUID(), name: "", payAmount: amt }];
+        }
+      });
     }
 
     function createGam3ia(title, amountPerPeriod, totalPlaces, periodUnit, startDate, members = []) {
@@ -927,16 +1028,18 @@
 
     function defaultState() {
       const today = new Date().toISOString().slice(0, 10);
-      const g1 = createGam3ia("جمعية العائلة", 1000, 4, "month", today, [
-        { id: crypto.randomUUID(), name: "أحمد", payoutRound: 1 },
-        { id: crypto.randomUUID(), name: "سارة", payoutRound: 2 },
-        { id: crypto.randomUUID(), name: "محمود", payoutRound: 3 },
-        { id: crypto.randomUUID(), name: "نادية", payoutRound: 4 }
+      const g1 = createGam3ia("جمعية العائلة", 14500, 12, "month", today, [
+        { id: crypto.randomUUID(), name: "أحمد", payoutRound: 1, payAmount: 5000 },
+        { id: crypto.randomUUID(), name: "سارة", payoutRound: 1, payAmount: 5000 },
+        { id: crypto.randomUUID(), name: "محمود", payoutRound: 1, payAmount: 4500 },
+        { id: crypto.randomUUID(), name: "نادية", payoutRound: 2, payAmount: 14500 },
+        { id: crypto.randomUUID(), name: "كريم", payoutRound: 3, payAmount: 7250 },
+        { id: crypto.randomUUID(), name: "ياسمين", payoutRound: 3, payAmount: 7250 }
       ]);
-      const g2 = createGam3ia("جمعية الشغل", 500, 3, "week", today, [
-        { id: crypto.randomUUID(), name: "كريم", payoutRound: 1 },
-        { id: crypto.randomUUID(), name: "ياسمين", payoutRound: 2 },
-        { id: crypto.randomUUID(), name: "عمر", payoutRound: 3 }
+      const g2 = createGam3ia("جمعية الشغل", 1000, 3, "week", today, [
+        { id: crypto.randomUUID(), name: "عمر", payoutRound: 1, payAmount: 1000 },
+        { id: crypto.randomUUID(), name: "ليلى", payoutRound: 2, payAmount: 1000 },
+        { id: crypto.randomUUID(), name: "طارق", payoutRound: 3, payAmount: 1000 }
       ]);
       return {
         activeGam3iaId: g1.id,
@@ -944,7 +1047,7 @@
           recipientNoPay: true,
           showSummaryCol: true
         },
-        savedPeople: ["أحمد", "سارة", "محمود", "نادية", "كريم", "ياسمين", "عمر"],
+        savedPeople: ["أحمد", "سارة", "محمود", "نادية", "كريم", "ياسمين", "عمر", "ليلى", "طارق"],
         gam3iat: [g1, g2]
       };
     }
@@ -1020,7 +1123,11 @@
     }
 
     function formatMoney(val) {
-      return `${Number(val || 0).toLocaleString("ar-EG")} ج.م`;
+      const num = Number(val || 0);
+      const formatted = Number.isInteger(num)
+        ? num.toLocaleString("ar-EG")
+        : num.toLocaleString("ar-EG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      return `${formatted} ج.م`;
     }
 
     function addPeriodOffset(startDateStr, periodNum, unit) {
@@ -1054,12 +1161,86 @@
       });
     }
 
+    function getMemberPayAmount(g, member) {
+      if (typeof member.payAmount === "number" && !Number.isNaN(member.payAmount)) {
+        return Math.max(0, member.payAmount);
+      }
+      const roundMembers = g.members.filter(m => Number(m.payoutRound) === Number(member.payoutRound));
+      const count = Math.max(1, roundMembers.length);
+      return Number(g.amountPerPeriod || 0) / count;
+    }
+
+    function getRoundMembers(g, roundNum) {
+      return g.members.filter(m => Number(m.payoutRound) === Number(roundNum));
+    }
+
+    function getRoundTotalPay(g, roundNum) {
+      return getRoundMembers(g, roundNum).reduce((sum, m) => sum + getMemberPayAmount(g, m), 0);
+    }
+
+    function getMemberPayoutShareRatio(g, member) {
+      const roundNum = Number(member.payoutRound);
+      const roundMembers = getRoundMembers(g, roundNum);
+      const memberPay = getMemberPayAmount(g, member);
+      const totalRoundPay = roundMembers.reduce((s, m) => s + getMemberPayAmount(g, m), 0);
+
+      if (totalRoundPay > 0) {
+        return memberPay / totalRoundPay;
+      }
+      return roundMembers.length > 0 ? 1 / roundMembers.length : 1;
+    }
+
+    function getRoundPotAmount(g, roundNum) {
+      const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
+      const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
+      const roundTotalPay = getRoundTotalPay(g, roundNum);
+      const baseRoundAmount = roundTotalPay > 0 ? roundTotalPay : Number(g.amountPerPeriod || 0);
+
+      if (!recipientNoPay) {
+        return baseRoundAmount * totalPlaces;
+      }
+
+      const roundMembers = getRoundMembers(g, roundNum);
+      const contributingRounds = Math.max(0, totalPlaces - 1);
+      const otherRoundsSum = Array.from({ length: totalPlaces }, (_, idx) => idx + 1)
+        .filter(p => p !== Number(roundNum))
+        .reduce((sum, p) => {
+          const pTotal = getRoundTotalPay(g, p);
+          return sum + (pTotal > 0 ? pTotal : Number(g.amountPerPeriod || 0));
+        }, 0);
+
+      if (roundMembers.length <= 1) {
+        return otherRoundsSum > 0 ? otherRoundsSum : contributingRounds * Number(g.amountPerPeriod || 0);
+      }
+
+      const recipientRatio = getMemberPayoutShareRatio(g, roundMembers[0]);
+      const otherParticipantsRatio = Math.max(0, 1 - recipientRatio);
+      const fromOtherRounds = otherRoundsSum > 0 ? otherRoundsSum : contributingRounds * Number(g.amountPerPeriod || 0);
+      const fromSameRoundOthers = baseRoundAmount * otherParticipantsRatio;
+      return fromOtherRounds + fromSameRoundOthers;
+    }
+
+    function getMemberReceiveAmount(g, member) {
+      const roundNum = Number(member.payoutRound);
+      const pot = getRoundPotAmount(g, roundNum);
+      const ratio = getMemberPayoutShareRatio(g, member);
+      return pot * ratio;
+    }
+
     function getPaymentRecord(g, periodNum, memberId) {
       return g.payments?.[periodNum]?.[memberId] || null;
     }
 
-    function getReceiptRecord(g, periodNum) {
-      return g.receipts?.[periodNum] || null;
+    function getReceiptRecord(g, periodNum, memberId) {
+      const rec = g.receipts?.[periodNum];
+      if (!rec) return null;
+      if (rec.byMember && rec.byMember[memberId]) {
+        return rec.byMember[memberId];
+      }
+      if (rec.memberId === memberId) {
+        return { receivedAt: rec.receivedAt };
+      }
+      return null;
     }
 
     function getPaidPeriodsSummary(g, memberId, totalPlaces) {
@@ -1164,17 +1345,19 @@
       const g = getActiveGam3ia();
       const p = g.activePeriod;
       const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
-      if (!g.receipts) g.receipts = {};
+      if (!g.receipts[p]) g.receipts[p] = { byMember: {} };
+      if (!g.receipts[p].byMember) g.receipts[p].byMember = {};
       if (!g.payments[p]) g.payments[p] = {};
 
-      if (g.receipts[p] && g.receipts[p].memberId === memberId) {
-        delete g.receipts[p];
+      const existing = getReceiptRecord(g, p, memberId);
+      if (existing) {
+        delete g.receipts[p].byMember[memberId];
         if (recipientNoPay && g.payments[p][memberId]) {
           delete g.payments[p][memberId];
         }
       } else {
         const nowIso = new Date().toISOString();
-        g.receipts[p] = { memberId, receivedAt: nowIso };
+        g.receipts[p].byMember[memberId] = { receivedAt: nowIso };
         if (recipientNoPay) {
           g.payments[p][memberId] = { paidAt: nowIso };
         }
@@ -1196,12 +1379,241 @@
             if (g.payments[p]) delete g.payments[p][memberId];
           });
           Object.keys(g.receipts).forEach(p => {
-            if (g.receipts[p]?.memberId === memberId) delete g.receipts[p];
+            if (g.receipts[p]?.byMember?.[memberId]) {
+              delete g.receipts[p].byMember[memberId];
+            }
           });
           saveState();
           render();
         }
       );
+    }
+
+    // إدارة كروت الأدوار في modal الإنشاء الجديد
+    window.__addDraftShare = (roundNum) => {
+      const targetAmount = Math.max(1, Number(document.getElementById("newGam3iaAmountInput").value) || 1000);
+      const rd = draftNewGam3ia.rounds.find(r => Number(r.round) === Number(roundNum));
+      if (!rd) return;
+      const currentSum = rd.shares.reduce((s, sh) => s + (Number(sh.payAmount) || 0), 0);
+      const suggested = Math.max(0, targetAmount - currentSum);
+      rd.shares.push({ id: crypto.randomUUID(), name: "", payAmount: suggested });
+      renderNewGam3iaRounds();
+    };
+
+    window.__removeDraftShare = (roundNum, shareId) => {
+      const rd = draftNewGam3ia.rounds.find(r => Number(r.round) === Number(roundNum));
+      if (!rd || rd.shares.length <= 1) return;
+      rd.shares = rd.shares.filter(sh => sh.id !== shareId);
+      renderNewGam3iaRounds();
+    };
+
+    window.__updateDraftShareName = (roundNum, shareId, val) => {
+      const rd = draftNewGam3ia.rounds.find(r => Number(r.round) === Number(roundNum));
+      const sh = rd?.shares.find(s => s.id === shareId);
+      if (sh) sh.name = val;
+    };
+
+    window.__updateDraftSharePay = (roundNum, shareId, val) => {
+      const rd = draftNewGam3ia.rounds.find(r => Number(r.round) === Number(roundNum));
+      const sh = rd?.shares.find(s => s.id === shareId);
+      if (sh) {
+        sh.payAmount = Math.max(0, Number(val) || 0);
+        renderNewGam3iaRounds();
+      }
+    };
+
+    function renderRoundCardsHtml(roundsList, targetRoundAmount, modePrefix) {
+      const amt = Math.max(1, Number(targetRoundAmount) || 1000);
+      return roundsList.map(rd => {
+        const shares = rd.shares || [];
+        const sumPay = shares.reduce((s, sh) => s + (Number(sh.payAmount) || 0), 0);
+        const diff = amt - sumPay;
+        const statusBadge = Math.abs(diff) < 0.01
+          ? '<span class="badge ok">متوازن</span>'
+          : diff > 0
+            ? `<span class="badge warn">متبقي ${formatMoney(diff)}</span>`
+            : `<span class="badge danger">زيادة ${formatMoney(Math.abs(diff))}</span>`;
+
+        const sharesHtml = shares.map(sh => {
+          const payVal = Math.max(0, Number(sh.payAmount) || 0);
+          const ratioPct = sumPay > 0 ? ((payVal / sumPay) * 100).toFixed(1) : (100 / Math.max(1, shares.length)).toFixed(1);
+          const addFn = modePrefix === "draft"
+            ? `window.__updateDraftShareName(${rd.round}, '${sh.id}', this.value)`
+            : `window.__updateSettingShareName(${rd.round}, '${sh.id}', this.value)`;
+          const payFn = modePrefix === "draft"
+            ? `window.__updateDraftSharePay(${rd.round}, '${sh.id}', this.value)`
+            : `window.__updateSettingSharePay(${rd.round}, '${sh.id}', this.value)`;
+          const delFn = modePrefix === "draft"
+            ? `window.__removeDraftShare(${rd.round}, '${sh.id}')`
+            : `window.__removeSettingShare(${rd.round}, '${sh.id}')`;
+
+          return `
+            <div class="round-share-row">
+              <div>
+                <label style="margin-bottom: 2px;">اسم الشخص</label>
+                <input type="text" value="${escapeHtml(sh.name || "")}" placeholder="اسم المشارك" oninput="${addFn}" />
+              </div>
+              <div>
+                <label style="margin-bottom: 2px;">قسط الدفع (نسبة الاستلام ${ratioPct}%)</label>
+                <input type="number" min="0" step="any" value="${payVal}" oninput="${payFn}" />
+              </div>
+              <button type="button" class="sm danger" ${shares.length <= 1 ? "disabled" : ""} onclick="${delFn}" title="حذف مشارك من الدور">✕</button>
+            </div>
+          `;
+        }).join("");
+
+        const addShareFn = modePrefix === "draft"
+          ? `window.__addDraftShare(${rd.round})`
+          : `window.__addSettingShare(${rd.round})`;
+
+        return `
+          <div class="round-config-card">
+            <div class="round-config-header">
+              <div>
+                <strong>دور ${rd.round}</strong>
+                <span class="sub"> • إجمالي الدور: ${formatMoney(amt)}</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                ${statusBadge}
+                <button type="button" class="sm" onclick="${addShareFn}">+ شخص في الدور</button>
+              </div>
+            </div>
+            ${sharesHtml}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderNewGam3iaRounds() {
+      const places = Math.max(1, Math.min(60, Number(document.getElementById("newGam3iaPlacesInput").value) || 12));
+      const amt = Math.max(1, Number(document.getElementById("newGam3iaAmountInput").value) || 14500);
+      syncDraftRoundsCount(places, amt);
+      document.getElementById("newGam3iaRoundsList").innerHTML =
+        renderRoundCardsHtml(draftNewGam3ia.rounds, amt, "draft");
+    }
+
+    // إدارة كروت الأدوار في modal إعدادات الجمعية الحالية
+    let settingsDraftRounds = [];
+
+    function buildSettingsDraftFromActiveGam3ia() {
+      const g = getActiveGam3ia();
+      const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
+      const amt = Math.max(1, Number(g.amountPerPeriod) || 1000);
+      const list = [];
+      for (let r = 1; r <= totalPlaces; r++) {
+        const rMembers = g.members.filter(m => Number(m.payoutRound) === r);
+        if (rMembers.length > 0) {
+          list.push({
+            round: r,
+            shares: rMembers.map(m => ({
+              id: m.id,
+              name: m.name,
+              payAmount: getMemberPayAmount(g, m)
+            }))
+          });
+        } else {
+          list.push({
+            round: r,
+            shares: [{ id: crypto.randomUUID(), name: "", payAmount: amt }]
+          });
+        }
+      }
+      settingsDraftRounds = list;
+    }
+
+    function syncSettingsDraftCount(places, amt) {
+      const count = Math.max(1, Math.min(60, Number(places) || 1));
+      const roundAmt = Math.max(1, Number(amt) || 1000);
+      while (settingsDraftRounds.length < count) {
+        const nextR = settingsDraftRounds.length + 1;
+        settingsDraftRounds.push({
+          round: nextR,
+          shares: [{ id: crypto.randomUUID(), name: "", payAmount: roundAmt }]
+        });
+      }
+      if (settingsDraftRounds.length > count) {
+        settingsDraftRounds = settingsDraftRounds.slice(0, count);
+      }
+      settingsDraftRounds.forEach((rd, idx) => {
+        rd.round = idx + 1;
+      });
+    }
+
+    function applySettingsDraftToActiveGam3ia(g) {
+      const oldMembersById = new Map(g.members.map(m => [m.id, m]));
+      const nextMembers = [];
+      settingsDraftRounds.forEach(rd => {
+        rd.shares.forEach(sh => {
+          const cleanName = (sh.name || "").trim();
+          if (!cleanName) return;
+          if (!state.savedPeople.includes(cleanName)) {
+            state.savedPeople.push(cleanName);
+          }
+          const existing = oldMembersById.get(sh.id);
+          nextMembers.push({
+            id: existing ? existing.id : crypto.randomUUID(),
+            name: cleanName,
+            payoutRound: Number(rd.round),
+            payAmount: Math.max(0, Number(sh.payAmount) || 0)
+          });
+        });
+      });
+
+      const activeIds = new Set(nextMembers.map(m => m.id));
+      Object.keys(g.payments).forEach(p => {
+        if (!g.payments[p]) return;
+        Object.keys(g.payments[p]).forEach(mid => {
+          if (!activeIds.has(mid)) delete g.payments[p][mid];
+        });
+      });
+      Object.keys(g.receipts).forEach(p => {
+        if (g.receipts[p]?.byMember) {
+          Object.keys(g.receipts[p].byMember).forEach(mid => {
+            if (!activeIds.has(mid)) delete g.receipts[p].byMember[mid];
+          });
+        }
+      });
+
+      g.members = nextMembers;
+    }
+
+    window.__addSettingShare = (roundNum) => {
+      const amt = Math.max(1, Number(document.getElementById("amountInput").value) || 1000);
+      const rd = settingsDraftRounds.find(r => Number(r.round) === Number(roundNum));
+      if (!rd) return;
+      const sumPay = rd.shares.reduce((s, sh) => s + (Number(sh.payAmount) || 0), 0);
+      rd.shares.push({ id: crypto.randomUUID(), name: "", payAmount: Math.max(0, amt - sumPay) });
+      renderSettingsRounds();
+    };
+
+    window.__removeSettingShare = (roundNum, shareId) => {
+      const rd = settingsDraftRounds.find(r => Number(r.round) === Number(roundNum));
+      if (!rd || rd.shares.length <= 1) return;
+      rd.shares = rd.shares.filter(sh => sh.id !== shareId);
+      renderSettingsRounds();
+    };
+
+    window.__updateSettingShareName = (roundNum, shareId, val) => {
+      const rd = settingsDraftRounds.find(r => Number(r.round) === Number(roundNum));
+      const sh = rd?.shares.find(s => s.id === shareId);
+      if (sh) sh.name = val;
+    };
+
+    window.__updateSettingSharePay = (roundNum, shareId, val) => {
+      const rd = settingsDraftRounds.find(r => Number(r.round) === Number(roundNum));
+      const sh = rd?.shares.find(s => s.id === shareId);
+      if (sh) {
+        sh.payAmount = Math.max(0, Number(val) || 0);
+        renderSettingsRounds();
+      }
+    };
+
+    function renderSettingsRounds() {
+      const places = Math.max(1, Math.min(60, Number(document.getElementById("totalPlacesInput").value) || 1));
+      const amt = Math.max(1, Number(document.getElementById("amountInput").value) || 1000);
+      syncSettingsDraftCount(places, amt);
+      document.getElementById("settingsRoundsList").innerHTML =
+        renderRoundCardsHtml(settingsDraftRounds, amt, "setting");
     }
 
     function escapeHtml(str) {
@@ -1227,28 +1639,21 @@
       const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
       const showSummaryCol = Boolean(state.userSettings?.showSummaryCol);
 
-      const contributingPlaces = recipientNoPay ? Math.max(0, totalPlaces - 1) : totalPlaces;
-      const potAmount = contributingPlaces * Number(g.amountPerPeriod || 0);
-
+      const potAmount = getRoundPotAmount(g, g.activePeriod);
       const periodPayments = g.payments[g.activePeriod] || {};
-      const paidCount = g.members.filter(m => Boolean(periodPayments[m.id])).length;
-      const collectedAmount = paidCount * Number(g.amountPerPeriod || 0);
-      const recipient = g.members.find(m => Number(m.payoutRound) === g.activePeriod);
-      const receipt = getReceiptRecord(g, g.activePeriod);
+      const paidAmount = g.members.reduce((sum, m) => sum + (periodPayments[m.id] ? getMemberPayAmount(g, m) : 0), 0);
+      const recipients = getRoundMembers(g, g.activePeriod);
+      const recipientNames = recipients.map(r => r.name).join("، ");
 
       const gam3iaSelect = document.getElementById("gam3iaSelect");
       gam3iaSelect.innerHTML = state.gam3iat.map(item =>
-        `<option value="${item.id}" ${item.id === g.id ? "selected" : ""}>${escapeHtml(item.title)} (${item.members.length}/${item.totalPlaces})</option>`
+        `<option value="${item.id}" ${item.id === g.id ? "selected" : ""}>${escapeHtml(item.title)} (${item.members.length} مشارك • ${item.totalPlaces} دور)</option>`
       ).join("");
 
-      const emptyPlaces = Math.max(0, totalPlaces - g.members.length);
       document.getElementById("gam3iaSummary").textContent =
-        `${unitLabel(g.periodUnit)} • الأماكن: ${g.members.length}/${totalPlaces} (متاح ${emptyPlaces}) • القبض: ${formatMoney(potAmount)}`;
+        `${unitLabel(g.periodUnit)} • الأدوار: ${totalPlaces} • المشاركون: ${g.members.length} • قيمة الدور: ${formatMoney(g.amountPerPeriod)} • قبض الدور ${g.activePeriod}: ${formatMoney(potAmount)}`;
 
-      const openAddBtn = document.getElementById("openAddMemberBtn");
-      openAddBtn.textContent = emptyPlaces > 0
-        ? `👤 إضافة عضو (${emptyPlaces})`
-        : "👤 الأماكن مكتملة";
+      document.getElementById("openAddMemberBtn").textContent = `👤 إضافة عضو لدور`;
 
       document.getElementById("titleInput").value = g.title;
       document.getElementById("amountInput").value = g.amountPerPeriod;
@@ -1267,7 +1672,7 @@
           <div class="member-manage-item">
             <div style="min-width: 0;">
               <strong>${escapeHtml(m.name)}</strong>
-              <div class="meta-line">دور ${m.payoutRound} • ${getPeriodDateText(g.startDate, m.payoutRound, g.periodUnit)}</div>
+              <div class="meta-line">دور ${m.payoutRound} • قسط ${formatMoney(getMemberPayAmount(g, m))} • استلام ${formatMoney(getMemberReceiveAmount(g, m))}</div>
             </div>
             <div class="member-manage-actions">
               <button type="button" class="sm" ${sorted.length < 2 ? "disabled" : ""} onclick="window.__openSwap('${m.id}')">تبديل</button>
@@ -1285,37 +1690,39 @@
 
       document.getElementById("stats").innerHTML = `
         <div class="stat">
-          <div class="label">الأعضاء / الأماكن</div>
-          <div class="value">${g.members.length} / ${totalPlaces}</div>
+          <div class="label">الأدوار / المشاركون</div>
+          <div class="value">${totalPlaces} دور • ${g.members.length} فرد</div>
         </div>
         <div class="stat">
-          <div class="label">قيمة القبض للدور</div>
+          <div class="label">إجمالي قبض الدور ${g.activePeriod}</div>
           <div class="value">${formatMoney(potAmount)}</div>
         </div>
         <div class="stat">
           <div class="label">المحصّل (فترة ${g.activePeriod})</div>
-          <div class="value">${formatMoney(collectedAmount)}</div>
+          <div class="value">${formatMoney(paidAmount)}</div>
         </div>
         <div class="stat">
-          <div class="label">المستلم هذا الدور</div>
-          <div class="value">${recipient ? escapeHtml(recipient.name) : "غير محدد"}</div>
+          <div class="label">مستلمو الدور ${g.activePeriod}</div>
+          <div class="value">${recipients.length > 0 ? escapeHtml(recipientNames) : "غير محدد"}</div>
         </div>
       `;
 
       const periodSelect = document.getElementById("periodSelect");
       periodSelect.innerHTML = Array.from({ length: totalPlaces }, (_, i) => {
         const p = i + 1;
-        const pRecipient = g.members.find(m => Number(m.payoutRound) === p);
-        const ownerLabel = pRecipient ? `دور ${pRecipient.name}` : "دور غير محدد";
+        const pRecipients = getRoundMembers(g, p);
+        const ownerLabel = pRecipients.length > 0 ? `دور ${pRecipients.map(r => r.name).join("، ")}` : "دور غير محدد";
         const dateText = getPeriodDateText(g.startDate, p, g.periodUnit);
         return `<option value="${p}" ${p === g.activePeriod ? "selected" : ""}>فترة ${p} • ${dateText} • ${escapeHtml(ownerLabel)}</option>`;
       }).join("");
 
       const activeDateText = getPeriodDateText(g.startDate, g.activePeriod, g.periodUnit);
       document.getElementById("periodTitle").textContent =
-        `${g.title} — فترة ${g.activePeriod} • ${activeDateText}${recipient ? ` • دور ${recipient.name}` : ""}`;
+        `${g.title} — فترة ${g.activePeriod} • ${activeDateText}${recipients.length > 0 ? ` • دور ${recipientNames}` : ""}`;
       document.getElementById("periodDetails").textContent =
-        `المستحق للقبض: ${recipient ? `${recipient.name} (${formatMoney(potAmount)})` : "غير محدد"}`;
+        recipients.length > 0
+          ? `توزيع الاستلام: ${recipients.map(r => `${r.name} (${formatMoney(getMemberReceiveAmount(g, r))})`).join(" • ")}`
+          : "لم يتم تعيين مستلم لهذا الدور بعد";
 
       const mobileList = document.getElementById("mobileMembersList");
       const thead = document.getElementById("membersHead");
@@ -1325,7 +1732,7 @@
         thead.innerHTML = `
           <tr>
             <th>الدور وتاريخ القبض</th>
-            <th>العضو</th>
+            <th>العضو والحصص</th>
             <th>الفترات المدفوعة</th>
             <th>حالة الفترة ${g.activePeriod}</th>
             <th>الإجراءات</th>
@@ -1335,7 +1742,7 @@
         thead.innerHTML = `
           <tr>
             <th>الدور وتاريخ القبض</th>
-            <th>العضو</th>
+            <th>العضو والحصص</th>
             <th>الحالة والوقت</th>
             <th>الإجراءات</th>
           </tr>
@@ -1343,8 +1750,8 @@
       }
 
       if (sorted.length === 0) {
-        mobileList.innerHTML = `<div class="muted" style="font-size: 0.88rem;">لا يوجد أعضاء بعد. اضغط على "إضافة عضو" بالأعلى.</div>`;
-        tbody.innerHTML = `<tr><td colspan="${showSummaryCol ? 5 : 4}" class="muted">لا يوجد أعضاء بعد. اضغط على "إضافة عضو" بالأعلى.</td></tr>`;
+        mobileList.innerHTML = `<div class="muted" style="font-size: 0.88rem;">لا يوجد أعضاء بعد. اضغط على "إضافة عضو" أو افتح "إعدادات الجمعية".</div>`;
+        tbody.innerHTML = `<tr><td colspan="${showSummaryCol ? 5 : 4}" class="muted">لا يوجد أعضاء بعد. اضغط على "إضافة عضو" أو افتح "إعدادات الجمعية".</td></tr>`;
         return;
       }
 
@@ -1352,16 +1759,21 @@
         const payRec = getPaymentRecord(g, g.activePeriod, member.id);
         const isPaid = Boolean(payRec);
         const isRecipient = Number(member.payoutRound) === g.activePeriod;
-        const hasReceived = isRecipient && receipt && receipt.memberId === member.id;
+        const recRecord = isRecipient ? getReceiptRecord(g, g.activePeriod, member.id) : null;
+        const hasReceived = Boolean(recRecord);
         const hidePayBtn = recipientNoPay && isRecipient;
         const paidSummary = getPaidPeriodsSummary(g, member.id, totalPlaces);
+        const memberPayAmt = getMemberPayAmount(g, member);
+        const memberRecvAmt = getMemberReceiveAmount(g, member);
+        const sharePct = (getMemberPayoutShareRatio(g, member) * 100).toFixed(0);
 
         return `
           <div class="member-card ${isRecipient ? "recipient-card" : ""}">
             <div class="member-card-top">
               <div style="min-width: 0;">
                 <strong>${escapeHtml(member.name)}</strong>
-                <div class="meta-line">دور ${member.payoutRound} • ${getPeriodDateText(g.startDate, member.payoutRound, g.periodUnit)} • قسط ${formatMoney(g.amountPerPeriod)}</div>
+                <div class="meta-line">دور ${member.payoutRound} • ${getPeriodDateText(g.startDate, member.payoutRound, g.periodUnit)}</div>
+                <div class="meta-line">قسط الدفع: ${formatMoney(memberPayAmt)} • نصيب الاستلام: ${formatMoney(memberRecvAmt)} (${sharePct}%)</div>
               </div>
               <div class="member-card-badges">
                 ${isRecipient ? '<span class="badge payout">يستلم</span>' : ""}
@@ -1381,7 +1793,7 @@
               <div class="meta-line">
                 ${isPaid ? `دفع: ${formatTime(payRec.paidAt)}` : ""}
                 ${isPaid && hasReceived ? " • " : ""}
-                ${hasReceived ? `استلام: ${formatTime(receipt.receivedAt)}` : ""}
+                ${hasReceived ? `استلام: ${formatTime(recRecord.receivedAt)}` : ""}
               </div>
             ` : ""}
 
@@ -1405,20 +1817,24 @@
         const payRec = getPaymentRecord(g, g.activePeriod, member.id);
         const isPaid = Boolean(payRec);
         const isRecipient = Number(member.payoutRound) === g.activePeriod;
-        const hasReceived = isRecipient && receipt && receipt.memberId === member.id;
+        const recRecord = isRecipient ? getReceiptRecord(g, g.activePeriod, member.id) : null;
+        const hasReceived = Boolean(recRecord);
         const hidePayBtn = recipientNoPay && isRecipient;
         const paidSummary = getPaidPeriodsSummary(g, member.id, totalPlaces);
+        const memberPayAmt = getMemberPayAmount(g, member);
+        const memberRecvAmt = getMemberReceiveAmount(g, member);
+        const sharePct = (getMemberPayoutShareRatio(g, member) * 100).toFixed(0);
 
         return `
           <tr class="${isRecipient ? "recipient-row" : ""}">
             <td>
               <strong>دور ${member.payoutRound}</strong>
               <div class="meta-line">تاريخ القبض: ${getPeriodDateText(g.startDate, member.payoutRound, g.periodUnit)}</div>
-              ${isRecipient ? '<div style="margin-top: 3px;"><span class="badge payout">يستلم الجمعية</span></div>' : ""}
+              ${isRecipient ? '<div style="margin-top: 3px;"><span class="badge payout">يستلم في دوره</span></div>' : ""}
             </td>
             <td>
               <strong>${escapeHtml(member.name)}</strong>
-              <div class="meta-line">القسط: ${formatMoney(g.amountPerPeriod)}</div>
+              <div class="meta-line">قسط: ${formatMoney(memberPayAmt)} • استلام: ${formatMoney(memberRecvAmt)} (${sharePct}%)</div>
             </td>
             ${showSummaryCol ? `
               <td>
@@ -1433,7 +1849,7 @@
               ${isRecipient ? `
                 <div style="margin-top: 4px;">
                   <span class="badge ${hasReceived ? "ok" : "warn"}">${hasReceived ? "تم الاستلام" : "لم يستلم بعد"}</span>
-                  ${hasReceived ? `<div class="meta-line">وقت الاستلام: ${formatTime(receipt.receivedAt)}</div>` : ""}
+                  ${hasReceived ? `<div class="meta-line">وقت الاستلام: ${formatTime(recRecord.receivedAt)}</div>` : ""}
                 </div>
               ` : ""}
             </td>
@@ -1505,50 +1921,43 @@
       if (typeof action === "function") action();
     });
 
+    // فتح modal إنشاء جمعية جديدة وتهيئة كروت الأدوار
     document.getElementById("openNewGam3iaBtn").addEventListener("click", () => {
       document.getElementById("newGam3iaNameInput").value = "";
-      document.getElementById("newGam3iaAmountInput").value = "1000";
-      document.getElementById("newGam3iaPlacesInput").value = "10";
+      document.getElementById("newGam3iaAmountInput").value = "14500";
+      document.getElementById("newGam3iaPlacesInput").value = "12";
       document.getElementById("newGam3iaUnitInput").value = "month";
       document.getElementById("newGam3iaStartInput").value = new Date().toISOString().slice(0, 10);
+      draftNewGam3ia.rounds = buildDefaultRounds(12, 14500);
+      renderNewGam3iaRounds();
       openModal("newGam3iaModal");
       setTimeout(() => document.getElementById("newGam3iaNameInput").focus(), 50);
     });
 
+    document.getElementById("newGam3iaPlacesInput").addEventListener("input", renderNewGam3iaRounds);
+    document.getElementById("newGam3iaAmountInput").addEventListener("input", renderNewGam3iaRounds);
+
+    // فتح modal إعدادات الجمعية وتهيئة كروت الأدوار الحالية
     document.getElementById("openGam3iaSettingsBtn").addEventListener("click", () => {
+      buildSettingsDraftFromActiveGam3ia();
+      renderSettingsRounds();
       openModal("gam3iaSettingsModal");
     });
+
+    document.getElementById("totalPlacesInput").addEventListener("input", renderSettingsRounds);
+    document.getElementById("amountInput").addEventListener("input", renderSettingsRounds);
 
     document.getElementById("openAddMemberBtn").addEventListener("click", () => {
       const g = getActiveGam3ia();
       const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
-      const isFull = g.members.length >= totalPlaces;
-
-      document.getElementById("fullPlacesNotice").style.display = isFull ? "block" : "none";
-      document.getElementById("savedPersonSelect").disabled = isFull;
-      document.getElementById("memberNameInput").disabled = isFull;
-      document.getElementById("payoutRoundInput").disabled = isFull;
-      document.getElementById("submitAddMemberBtn").disabled = isFull;
-
-      document.getElementById("placesQuotaText").textContent =
-        `الأماكن المشغولة: ${g.members.length} من ${totalPlaces} (أقصى دور مسموح: ${totalPlaces}).`;
-
-      const usedRounds = new Set(g.members.map(m => Number(m.payoutRound)));
-      let suggestedRound = 1;
-      for (let r = 1; r <= totalPlaces; r++) {
-        if (!usedRounds.has(r)) {
-          suggestedRound = r;
-          break;
-        }
-      }
       const roundInput = document.getElementById("payoutRoundInput");
       roundInput.max = String(totalPlaces);
-      roundInput.value = String(suggestedRound);
-
+      roundInput.value = String(g.activePeriod || 1);
+      document.getElementById("memberShareAmountInput").value = String(Number(g.amountPerPeriod) || 1000);
+      document.getElementById("placesQuotaText").textContent =
+        `يمكن إضافة أكثر من شخص لنفس الدور وتحديد قسط الدفع لكل شخص (إجمالي الدور: ${formatMoney(g.amountPerPeriod)}).`;
       openModal("addMemberModal");
-      if (!isFull) {
-        setTimeout(() => document.getElementById("memberNameInput").focus(), 50);
-      }
+      setTimeout(() => document.getElementById("memberNameInput").focus(), 50);
     });
 
     document.getElementById("openGeneralSettingsBtn").addEventListener("click", () => {
@@ -1573,16 +1982,35 @@
       }
     });
 
+    // حفظ جمعية جديدة مع تقسيم كل دور
     document.getElementById("newGam3iaForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const name = document.getElementById("newGam3iaNameInput").value.trim();
       if (!name) return;
-      const amount = Math.max(1, Number(document.getElementById("newGam3iaAmountInput").value) || 1000);
-      const places = Math.max(1, Number(document.getElementById("newGam3iaPlacesInput").value) || 10);
+      const amount = Math.max(1, Number(document.getElementById("newGam3iaAmountInput").value) || 14500);
+      const places = Math.max(1, Math.min(60, Number(document.getElementById("newGam3iaPlacesInput").value) || 12));
       const unit = document.getElementById("newGam3iaUnitInput").value;
       const startDate = document.getElementById("newGam3iaStartInput").value || new Date().toISOString().slice(0, 10);
 
-      const newG = createGam3ia(name, amount, places, unit, startDate, []);
+      syncDraftRoundsCount(places, amount);
+      const initialMembers = [];
+      draftNewGam3ia.rounds.forEach(rd => {
+        rd.shares.forEach(sh => {
+          const cleanName = (sh.name || "").trim();
+          if (!cleanName) return;
+          if (!state.savedPeople.includes(cleanName)) {
+            state.savedPeople.push(cleanName);
+          }
+          initialMembers.push({
+            id: crypto.randomUUID(),
+            name: cleanName,
+            payoutRound: Number(rd.round),
+            payAmount: Math.max(0, Number(sh.payAmount) || 0)
+          });
+        });
+      });
+
+      const newG = createGam3ia(name, amount, places, unit, startDate, initialMembers);
       state.gam3iat.push(newG);
       state.activeGam3iaId = newG.id;
       saveState();
@@ -1636,9 +2064,11 @@
       const g = getActiveGam3ia();
       g.title = document.getElementById("titleInput").value.trim() || "جمعية جديدة";
       g.amountPerPeriod = Math.max(1, Number(document.getElementById("amountInput").value));
-      g.totalPlaces = Math.max(1, Number(document.getElementById("totalPlacesInput").value));
+      g.totalPlaces = Math.max(1, Math.min(60, Number(document.getElementById("totalPlacesInput").value)));
       g.periodUnit = document.getElementById("periodUnitInput").value;
       g.startDate = document.getElementById("startDateInput").value;
+      syncSettingsDraftCount(g.totalPlaces, g.amountPerPeriod);
+      applySettingsDraftToActiveGam3ia(g);
       saveState();
       closeModal("gam3iaSettingsModal");
       render();
@@ -1654,16 +2084,15 @@
       e.preventDefault();
       const g = getActiveGam3ia();
       const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
-      if (g.members.length >= totalPlaces) {
-        showNoticeModal("الأماكن مكتملة", "اكتمل عدد الأماكن المحدد لهذه الجمعية ولا يمكن إضافة أعضاء جدد.");
-        return;
-      }
 
       const nameInput = document.getElementById("memberNameInput");
       const roundInput = document.getElementById("payoutRoundInput");
+      const shareInput = document.getElementById("memberShareAmountInput");
+
       const name = nameInput.value.trim();
       let payoutRound = Math.max(1, Number(roundInput.value));
       if (payoutRound > totalPlaces) payoutRound = totalPlaces;
+      const payAmount = Math.max(0, Number(shareInput.value) || 0);
       if (!name) return;
 
       if (!state.savedPeople.includes(name)) {
@@ -1673,7 +2102,8 @@
       g.members.push({
         id: crypto.randomUUID(),
         name,
-        payoutRound
+        payoutRound,
+        payAmount
       });
       nameInput.value = "";
       document.getElementById("savedPersonSelect").value = "";
