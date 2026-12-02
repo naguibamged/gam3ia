@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#5b34fe" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="الجمعيات" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icons/crowdfunding.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icons/crowdfunding.png" />
   <title>إدارة الجمعيات</title>
@@ -93,6 +95,15 @@
     .brand-box {
       min-width: 0;
       flex: 1 1 160px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
     }
 
     h1 {
@@ -651,8 +662,11 @@
 <body>
   <header>
     <div class="brand-box">
-      <h1>منظم الجمعيات</h1>
-      <div class="sub">إدارة الجمعيات والفترات وتسجيل الدفع والاستلام</div>
+      <img class="brand-logo" src="./icons/crowdfunding.png" alt="" width="40" height="40" />
+      <div>
+        <h1>منظم الجمعيات</h1>
+        <div class="sub">إدارة الجمعيات والفترات وتسجيل الدفع والاستلام</div>
+      </div>
     </div>
     <div class="header-btns">
       <button type="button" class="sm" id="openGeneralSettingsBtn">⚙️ إعدادات</button>
