@@ -325,7 +325,6 @@
       font-weight: 600;
     }
 
-    /* كروت توزيع الأدوار في الإنشاء والإعدادات */
     .rounds-builder-list {
       display: grid;
       gap: 10px;
@@ -558,7 +557,6 @@
       gap: 6px;
     }
 
-    /* Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -863,8 +861,11 @@
         </p>
 
         <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <span class="sub">إعادة ضبط البيانات التجريبية</span>
-          <button class="danger sm" id="openResetConfirmBtn" type="button">استعادة تجريبي</button>
+          <span class="sub">البيانات التجريبية</span>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button class="danger sm" id="openClearDemoConfirmBtn" type="button">مسح التجريبي</button>
+            <button class="sm" id="openResetConfirmBtn" type="button">استعادة تجريبي</button>
+          </div>
         </div>
 
         <div style="margin-top: 14px;">
@@ -943,14 +944,14 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "gam3ia_periods_ar_v13";
+    const STORAGE_KEY = "gam3ia_periods_ar_v14";
     const THEME_KEY = "gam3ia_theme_v1";
+    const DEMO_TITLES = ["جمعية العائلة", "جمعية الشغل"];
 
     let pendingConfirmAction = null;
     let activeSwapSourceId = null;
     let activeShiftSourceId = null;
 
-    // مسودة إنشاء جمعية جديدة (أدوار متعددة الأشخاص)
     let draftNewGam3ia = {
       places: 12,
       roundAmount: 14500,
@@ -1389,7 +1390,6 @@
       );
     }
 
-    // إدارة كروت الأدوار في modal الإنشاء الجديد
     window.__addDraftShare = (roundNum) => {
       const targetAmount = Math.max(1, Number(document.getElementById("newGam3iaAmountInput").value) || 1000);
       const rd = draftNewGam3ia.rounds.find(r => Number(r.round) === Number(roundNum));
@@ -1492,7 +1492,6 @@
         renderRoundCardsHtml(draftNewGam3ia.rounds, amt, "draft");
     }
 
-    // إدارة كروت الأدوار في modal إعدادات الجمعية الحالية
     let settingsDraftRounds = [];
 
     function buildSettingsDraftFromActiveGam3ia() {
@@ -1921,7 +1920,6 @@
       if (typeof action === "function") action();
     });
 
-    // فتح modal إنشاء جمعية جديدة وتهيئة كروت الأدوار
     document.getElementById("openNewGam3iaBtn").addEventListener("click", () => {
       document.getElementById("newGam3iaNameInput").value = "";
       document.getElementById("newGam3iaAmountInput").value = "14500";
@@ -1937,7 +1935,6 @@
     document.getElementById("newGam3iaPlacesInput").addEventListener("input", renderNewGam3iaRounds);
     document.getElementById("newGam3iaAmountInput").addEventListener("input", renderNewGam3iaRounds);
 
-    // فتح modal إعدادات الجمعية وتهيئة كروت الأدوار الحالية
     document.getElementById("openGam3iaSettingsBtn").addEventListener("click", () => {
       buildSettingsDraftFromActiveGam3ia();
       renderSettingsRounds();
@@ -1982,7 +1979,6 @@
       }
     });
 
-    // حفظ جمعية جديدة مع تقسيم كل دور
     document.getElementById("newGam3iaForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const name = document.getElementById("newGam3iaNameInput").value.trim();
@@ -2119,6 +2115,34 @@
       render();
     });
 
+    // مسح البيانات التجريبية فقط
+    document.getElementById("openClearDemoConfirmBtn").addEventListener("click", () => {
+      const demoItems = state.gam3iat.filter(g => DEMO_TITLES.includes(g.title));
+      if (demoItems.length === 0) {
+        showNoticeModal("لا توجد بيانات تجريبية", "البيانات التجريبية ممسوحة بالفعل.");
+        return;
+      }
+      if (state.gam3iat.length === demoItems.length) {
+        showNoticeModal("تنبيه", "لا يمكن مسح كل الجمعيات لأنها الجمعيات الوحيدة الحالية. أنشئ جمعيتك أولاً ثم امسح التجريبي.");
+        return;
+      }
+
+      showConfirmModal(
+        "مسح البيانات التجريبية",
+        "هل تريد مسح الجمعيات التجريبية والاحتفاظ بجمعياتك الخاصة؟",
+        () => {
+          state.gam3iat = state.gam3iat.filter(g => !DEMO_TITLES.includes(g.title));
+          if (!state.gam3iat.some(g => g.id === state.activeGam3iaId)) {
+            state.activeGam3iaId = state.gam3iat[0].id;
+          }
+          saveState();
+          closeModal("generalSettingsModal");
+          render();
+        }
+      );
+    });
+
+    // استعادة البيانات التجريبية
     document.getElementById("openResetConfirmBtn").addEventListener("click", () => {
       showConfirmModal(
         "استعادة البيانات التجريبية",
