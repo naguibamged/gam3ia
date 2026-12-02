@@ -3,25 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#5b34fe" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="الجمعيات" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/crowdfunding.png" />
   <title>إدارة الجمعيات</title>
   <style>
     :root {
-      --bg: #eef2f6;
+      --bg: #f4f2ff;
       --card: #ffffff;
       --text: #16202a;
-      --muted: #5c6b7a;
-      --border: #dce3ec;
+      --muted: #5c5678;
+      --border: #e4dff5;
       --input-bg: #ffffff;
-      --th-bg: #f8fafc;
-      --hover-bg: #f1f5f9;
-      --accent: #0f766e;
-      --accent-hover: #115e59;
+      --th-bg: #f7f5ff;
+      --hover-bg: #eeebff;
+      --accent: #5b34fe;
+      --accent-hover: #4326d6;
       --ok-bg: #dcfce7;
       --ok-text: #166534;
       --warn-bg: #fef3c7;
       --warn-text: #92400e;
       --warn-border: #f59e0b;
-      --payout-bg: #ecfdf5;
+      --payout-bg: #efeaff;
       --danger: #b91c1c;
       --danger-bg: #fff5f5;
       --danger-border: #fecaca;
@@ -29,22 +34,22 @@
     }
 
     [data-theme="dark"] {
-      --bg: #0b1220;
-      --card: #151f32;
+      --bg: #07060e;
+      --card: #141228;
       --text: #f1f5f9;
-      --muted: #94a3b8;
-      --border: #283548;
-      --input-bg: #0d1526;
-      --th-bg: #0f172a;
-      --hover-bg: #1e2d45;
-      --accent: #14b8a6;
-      --accent-hover: #0d9488;
+      --muted: #b3a8cc;
+      --border: #2a2640;
+      --input-bg: #0c0a16;
+      --th-bg: #100e1c;
+      --hover-bg: #221e38;
+      --accent: #a78bfa;
+      --accent-hover: #c4b5fd;
       --ok-bg: #064e3b;
       --ok-text: #6ee7b7;
       --warn-bg: #451a03;
       --warn-text: #fcd34d;
       --warn-border: #b45309;
-      --payout-bg: #064e3b4d;
+      --payout-bg: #5b34fe33;
       --danger: #f87171;
       --danger-bg: #450a0a;
       --danger-border: #7f1d1d;
@@ -282,13 +287,13 @@
     }
 
     button.primary {
-      background: var(--accent);
-      border-color: var(--accent);
+      background: linear-gradient(160deg, #3a3efe, #8f32fe);
+      border-color: #5b34fe;
       color: #fff;
     }
 
     button.primary:hover:not(:disabled) {
-      background: var(--accent-hover);
+      background: linear-gradient(160deg, #2a2ed4, #721fd4);
     }
 
     button.danger {
@@ -439,7 +444,7 @@
     }
 
     .badge.payout {
-      background: var(--accent);
+      background: linear-gradient(160deg, #3a3efe, #8f32fe);
       color: #ffffff;
     }
 
@@ -623,6 +628,23 @@
       font-size: 0.95rem;
       line-height: 1;
       flex-shrink: 0;
+    }
+
+    .pwa-update-bar {
+      position: fixed;
+      inset-inline: 10px;
+      bottom: 10px;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
     }
   </style>
 </head>
@@ -2158,6 +2180,65 @@
 
     initTheme();
     render();
+
+    function showUpdateBanner(registration) {
+      if (document.getElementById("pwaUpdateBar")) return;
+      const bar = document.createElement("div");
+      bar.id = "pwaUpdateBar";
+      bar.className = "pwa-update-bar";
+      bar.setAttribute("role", "status");
+      bar.innerHTML = `<span>يتوفر تحديث</span><button type="button" class="primary sm" id="pwaReloadBtn">إعادة التحميل</button>`;
+      document.body.appendChild(bar);
+      document.getElementById("pwaReloadBtn").addEventListener("click", () => {
+        const waiting = registration && registration.waiting;
+        if (waiting) {
+          reloadOnControllerChange = true;
+          waiting.postMessage("SKIP_WAITING");
+          return;
+        }
+        window.location.reload();
+      });
+    }
+
+    let reloadOnControllerChange = false;
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!reloadOnControllerChange) return;
+        window.location.reload();
+      });
+
+      navigator.serviceWorker.addEventListener("message", (event) => {
+        if (event.data && event.data.type === "UPDATE_READY") {
+          navigator.serviceWorker.getRegistration("./").then((registration) => {
+            if (registration) showUpdateBanner(registration);
+          });
+        }
+      });
+
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").then((registration) => {
+          if (registration.waiting && navigator.serviceWorker.controller) {
+            showUpdateBanner(registration);
+          }
+          registration.addEventListener("updatefound", () => {
+            const worker = registration.installing;
+            if (!worker) return;
+            worker.addEventListener("statechange", () => {
+              if (worker.state === "installed" && navigator.serviceWorker.controller) {
+                showUpdateBanner(registration);
+              }
+            });
+          });
+        }).catch(() => {});
+      });
+
+      window.addEventListener("online", () => {
+        navigator.serviceWorker.getRegistration("./").then((registration) => {
+          if (registration) registration.update();
+        });
+      });
+    }
   </script>
 </body>
 </html>
