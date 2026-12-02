@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>إدارة الجمعيات</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --text: #16202a;
+      --muted: #5c6b7a;
+      --border: #dde4ec;
+      --input-bg: #ffffff;
+      --th-bg: #f8fafc;
+      --hover-bg: #f1f5f9;
+      --accent: #0f766e;
+      --accent-hover: #115e59;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --warn-border: #f59e0b;
+      --payout-bg: #ecfdf5;
+      --danger: #b91c1c;
+      --danger-bg: #fff5f5;
+      --danger-border: #fecaca;
+      --backdrop: rgba(15, 23, 42, 0.55);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --input-bg: #0f172a;
+      --th-bg: #0f172a;
+      --hover-bg: #334155;
+      --accent: #14b8a6;
+      --accent-hover: #0d9488;
+      --ok-bg: #064e3b;
+      --ok-text: #6ee7b7;
+      --warn-bg: #451a03;
+      --warn-text: #fcd34d;
+      --warn-border: #b45309;
+      --payout-bg: #064e3b55;
+      --danger: #f87171;
+      --danger-bg: #450a0a;
+      --danger-border: #7f1d1d;
+      --backdrop: rgba(2, 6, 23, 0.72);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Cairo", "Tajawal", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.18rem;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 16px auto;
+      padding: 0 12px 48px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+    }
+
+    .toolbar-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .toolbar-actions {
+        grid-template-columns: repeat(2, minmax(180px, 260px));
+      }
+      .container {
+        padding: 0 16px 48px;
+        gap: 18px;
+      }
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    @media (min-width: 720px) {
+      .stats {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .stat .label {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .stat .value {
+      font-size: 1.12rem;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input, select, button {
+      font: inherit;
+      border-radius: 10px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 16px;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--text);
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .row > div {
+      flex: 1 1 140px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      cursor: pointer;
+      font-size: 0.92rem;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    button {
+      padding: 10px 14px;
+      min-height: 42px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--hover-bg);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    button.danger {
+      color: var(--danger);
+      border-color: var(--danger-border);
+      background: var(--danger-bg);
+    }
+
+    button.sm {
+      padding: 7px 10px;
+      min-height: 36px;
+      font-size: 0.85rem;
+    }
+
+    .alert-warn {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid var(--warn-border);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .alert-danger {
+      margin-bottom: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid var(--danger-border);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .manage-members-box {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .member-manage-item {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-top: 8px;
+      background: var(--th-bg);
+    }
+
+    .member-manage-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .list-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+      vertical-align: middle;
+    }
+
+    th {
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: var(--th-bg);
+    }
+
+    tr.recipient-row {
+      background: var(--payout-bg);
+    }
+
+    tr.recipient-row td:first-child {
+      border-right: 4px solid var(--accent);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .badge.ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+    }
+
+    .badge.warn {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    .badge.payout {
+      background: var(--accent);
+      color: #ffffff;
+      margin-right: 4px;
+    }
+
+    .periods-strip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      font-size: 0.88rem;
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--th-bg);
+      display: inline-block;
+      direction: ltr;
+      white-space: pre;
+    }
+
+    .meta-line {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .actions-cell {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--backdrop);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 50;
+      overflow-y: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-backdrop.confirm-layer {
+      z-index: 70;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
+      animation: modalIn 0.16s ease-out;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 1.08rem;
+    }
+
+    .close-btn {
+      min-height: 36px;
+      padding: 4px 10px;
+      font-size: 1rem;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>منظم الجمعيات</h1>
+      <div class="sub">إدارة الجمعيات والفترات وتسجيل الدفع والاستلام</div>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <button type="button" id="openGeneralSettingsBtn">⚙️ إعدادات عامة</button>
+      <button type="button" id="themeToggleBtn">🌙 الوضع الليلي</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- اختيار الجمعية -->
+    <section class="card">
+      <div class="row">
+        <div style="flex: 2 1 220px;">
+          <label for="gam3iaSelect">اختر الجمعية</label>
+          <select id="gam3iaSelect"></select>
+        </div>
+        <div style="flex: 0 0 auto;">
+          <button type="button" class="primary" id="openNewGam3iaBtn">+ جمعية جديدة</button>
+        </div>
+        <div style="flex: 0 0 auto;">
+          <button type="button" class="danger" id="openDeleteGam3iaModalBtn">حذف</button>
+        </div>
+      </div>
+
+      <div class="toolbar-actions">
+        <button type="button" class="primary" id="openAddMemberBtn">👤 إضافة عضو للجمعية</button>
+        <button type="button" id="openGam3iaSettingsBtn">🛠️ إعدادات الجمعية</button>
+      </div>
+
+      <div class="sub" id="gam3iaSummary" style="margin-top: 10px;"></div>
+    </section>
+
+    <!-- إحصائيات سريعة -->
+    <section class="stats" id="stats"></section>
+
+    <!-- قائمة الأعضاء والفترات -->
+    <section class="card">
+      <div class="list-header">
+        <div>
+          <h2 style="margin: 0;" id="periodTitle">قائمة الأعضاء</h2>
+          <div class="sub" id="periodDetails"></div>
+        </div>
+        <div style="min-width: 240px; flex: 0 1 320px;">
+          <label for="periodSelect">الفترة الحالية</label>
+          <select id="periodSelect"></select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead id="membersHead"></thead>
+          <tbody id="membersBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal 0: إنشاء جمعية جديدة -->
+  <div class="modal-backdrop" id="newGam3iaModal" role="dialog" aria-modal="true" aria-labelledby="newGam3iaTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="newGam3iaTitle">➕ جمعية جديدة</h2>
+        <button type="button" class="close-btn" data-close-modal="newGam3iaModal" aria-label="إغلاق">✕</button>
+      </div>
+      <form id="newGam3iaForm">
+        <div class="row">
+          <div>
+            <label for="newGam3iaNameInput">اسم الجمعية</label>
+            <input id="newGam3iaNameInput" type="text" placeholder="مثال: جمعية الأصدقاء" required />
+          </div>
+          <div>
+            <label for="newGam3iaAmountInput">قيمة القسط (ج.م)</label>
+            <input id="newGam3iaAmountInput" type="number" min="1" step="any" value="1000" required />
+          </div>
+        </div>
+        <div class="row" style="margin-top: 10px;">
+          <div>
+            <label for="newGam3iaPlacesInput">عدد الأماكن / الفترات</label>
+            <input id="newGam3iaPlacesInput" type="number" min="1" value="10" required />
+          </div>
+          <div>
+            <label for="newGam3iaUnitInput">نوع الفترة</label>
+            <select id="newGam3iaUnitInput">
+              <option value="month">شهري</option>
+              <option value="week">أسبوعي</option>
+              <option value="day">يومي</option>
+            </select>
+          </div>
+          <div>
+            <label for="newGam3iaStartInput">تاريخ البداية</label>
+            <input id="newGam3iaStartInput" type="date" required />
+          </div>
+        </div>
+        <p class="sub" style="margin-top: 10px; margin-bottom: 0;">
+          بعد إنشاء الجمعية ستتمكن من إضافة أعضاء حتى اكتمال عدد الأماكن المحدد.
+        </p>
+        <div class="row" style="margin-top: 16px;">
+          <button class="primary" type="submit" style="flex: 1;">إنشاء الجمعية</button>
+          <button type="button" data-close-modal="newGam3iaModal">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 1: إعدادات الجمعية وتبديل/نقل/حذف الأعضاء -->
+  <div class="modal-backdrop" id="gam3iaSettingsModal" role="dialog" aria-modal="true" aria-labelledby="gam3iaSettingsTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="gam3iaSettingsTitle">🛠️ إعدادات الجمعية</h2>
+        <button type="button" class="close-btn" data-close-modal="gam3iaSettingsModal" aria-label="إغلاق">✕</button>
+      </div>
+      <form id="settingsForm">
+        <div class="row">
+          <div>
+            <label for="titleInput">اسم الجمعية</label>
+            <input id="titleInput" type="text" required />
+          </div>
+          <div>
+            <label for="amountInput">القسط في الفترة (ج.م)</label>
+            <input id="amountInput" type="number" min="1" step="any" required />
+          </div>
+        </div>
+        <div class="row" style="margin-top: 10px;">
+          <div>
+            <label for="totalPlacesInput">عدد الأماكن / الفترات</label>
+            <input id="totalPlacesInput" type="number" min="1" required />
+          </div>
+          <div>
+            <label for="periodUnitInput">نوع الفترة</label>
+            <select id="periodUnitInput">
+              <option value="month">شهري</option>
+              <option value="week">أسبوعي</option>
+              <option value="day">يومي</option>
+            </select>
+          </div>
+          <div>
+            <label for="startDateInput">تاريخ البداية</label>
+            <input id="startDateInput" type="date" required />
+          </div>
+        </div>
+
+        <div class="alert-warn">
+          ⚠️ تحذير مهم: تغيير عدد الأماكن في منتصف الجمعية سيغير إجمالي المبلغ المستحق وقد يسبب عدم تطابق أو أخطاء في حسابات الأدوار السابقة واللاحقة. يُفضّل عدم تعديله بعد بدء الجمعية إلا للضرورة القصوى.
+        </div>
+
+        <div class="row" style="margin-top: 14px;">
+          <button class="primary" type="submit" style="flex: 1;">حفظ الإعدادات</button>
+          <button type="button" data-close-modal="gam3iaSettingsModal">إغلاق</button>
+        </div>
+      </form>
+
+      <div class="manage-members-box">
+        <h3 style="margin: 0 0 6px; font-size: 0.98rem;">إدارة أدوار الأعضاء وحذفهم</h3>
+        <div class="sub">يمكنك تبديل دور عضو مع شخص آخر، أو نقله إلى دور محدد مع إزاحة الباقي، أو حذفه.</div>
+        <div id="settingsMembersList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: إضافة عضو للجمعية -->
+  <div class="modal-backdrop" id="addMemberModal" role="dialog" aria-modal="true" aria-labelledby="addMemberTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="addMemberTitle">👤 إضافة عضو للجمعية</h2>
+        <button type="button" class="close-btn" data-close-modal="addMemberModal" aria-label="إغلاق">✕</button>
+      </div>
+      <div id="fullPlacesNotice" class="alert-danger" style="display: none;">
+        ⛔ اكتمل عدد الأماكن المحدد لهذه الجمعية ولا يمكن إضافة عضو جديد في منتصف الطريق لأن ذلك يغيّر قيمة القبض ويسبب خطأ في الحسابات.
+      </div>
+      <form id="memberForm">
+        <div>
+          <label for="savedPersonSelect">اختيار شخص محفوظ</label>
+          <select id="savedPersonSelect">
+            <option value="">-- اختر من المحفوظين أو اكتب اسماً جديداً --</option>
+          </select>
+        </div>
+        <div class="row" style="margin-top: 10px;">
+          <div>
+            <label for="memberNameInput">اسم العضو</label>
+            <input id="memberNameInput" type="text" placeholder="مثال: منى" required />
+          </div>
+          <div>
+            <label for="payoutRoundInput">دور القبض (رقم الفترة)</label>
+            <input id="payoutRoundInput" type="number" min="1" required />
+          </div>
+        </div>
+        <p class="sub" id="placesQuotaText" style="margin-top: 10px; margin-bottom: 0;"></p>
+        <div class="row" style="margin-top: 16px;">
+          <button class="primary" id="submitAddMemberBtn" type="submit" style="flex: 1;">إضافة العضو</button>
+          <button type="button" data-close-modal="addMemberModal">إغلاق</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 3: الإعدادات العامة للمستخدم -->
+  <div class="modal-backdrop" id="generalSettingsModal" role="dialog" aria-modal="true" aria-labelledby="generalSettingsTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="generalSettingsTitle">⚙️ الإعدادات العامة</h2>
+        <button type="button" class="close-btn" data-close-modal="generalSettingsModal" aria-label="إغلاق">✕</button>
+      </div>
+      <div>
+        <label class="checkbox-row" style="margin-top: 0;">
+          <input type="checkbox" id="showSummaryColInput" />
+          <span>إظهار عمود ملخص الفترات المدفوعة لكل عضو (مثال: 1 2 3 4 أو 1 - 3 4)</span>
+        </label>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="recipientNoPayInput" />
+          <span>إخفاء زر الدفع عن المستلم في دوره (لا يدفع لنفسه)</span>
+        </label>
+
+        <p class="sub" style="margin-top: 8px;">
+          هذه الإعدادات خاصة بك وتُطبَّق على جميع الجمعيات.
+        </p>
+
+        <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <span class="sub">إعادة ضبط البيانات التجريبية</span>
+          <button class="danger sm" id="openResetConfirmBtn" type="button">استعادة تجريبي</button>
+        </div>
+
+        <div style="margin-top: 16px;">
+          <button type="button" class="primary" data-close-modal="generalSettingsModal" style="width: 100%;">تم</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 6: تبديل دور عضو مع شخص آخر -->
+  <div class="modal-backdrop confirm-layer" id="swapMemberModal" role="dialog" aria-modal="true" aria-labelledby="swapMemberTitle">
+    <div class="modal-box" style="max-width: 440px;">
+      <div class="modal-header">
+        <h2 id="swapMemberTitle">🔀 تبديل الدور مع شخص آخر</h2>
+        <button type="button" class="close-btn" data-close-modal="swapMemberModal" aria-label="إغلاق">✕</button>
+      </div>
+      <p class="sub" id="swapSourceInfo" style="margin-top: 0;"></p>
+      <div>
+        <label for="swapTargetSelect">اختر العضو المراد التبديل معه</label>
+        <select id="swapTargetSelect"></select>
+      </div>
+      <div class="row" style="margin-top: 16px;">
+        <button type="button" class="primary" id="confirmSwapBtn" style="flex: 1;">تأكيد التبديل</button>
+        <button type="button" data-close-modal="swapMemberModal">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 7: نقل عضو إلى دور محدد وإزاحة الباقي -->
+  <div class="modal-backdrop confirm-layer" id="shiftMemberModal" role="dialog" aria-modal="true" aria-labelledby="shiftMemberTitle">
+    <div class="modal-box" style="max-width: 440px;">
+      <div class="modal-header">
+        <h2 id="shiftMemberTitle">↕️ نقل إلى دور وإزاحة الباقي</h2>
+        <button type="button" class="close-btn" data-close-modal="shiftMemberModal" aria-label="إغلاق">✕</button>
+      </div>
+      <p class="sub" id="shiftSourceInfo" style="margin-top: 0;"></p>
+      <div>
+        <label for="shiftTargetRoundSelect">اختر رقم الدور الجديد</label>
+        <select id="shiftTargetRoundSelect"></select>
+      </div>
+      <p class="sub" style="margin-top: 8px; margin-bottom: 0;">
+        سيتم نقل العضو إلى الدور المختار وإزاحة بقية الأعضاء تلقائياً.
+      </p>
+      <div class="row" style="margin-top: 16px;">
+        <button type="button" class="primary" id="confirmShiftBtn" style="flex: 1;">تأكيد النقل والإزاحة</button>
+        <button type="button" data-close-modal="shiftMemberModal">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: نافذة تأكيد موحدة -->
+  <div class="modal-backdrop confirm-layer" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-box" style="max-width: 420px;">
+      <div class="modal-header">
+        <h2 id="confirmModalTitle">تأكيد الإجراء</h2>
+        <button type="button" class="close-btn" data-close-modal="confirmModal" aria-label="إغلاق">✕</button>
+      </div>
+      <p id="confirmModalMessage" style="margin: 0 0 16px;"></p>
+      <div class="row">
+        <button type="button" class="danger" id="confirmModalOkBtn" style="flex: 1;">تأكيد</button>
+        <button type="button" data-close-modal="confirmModal">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 5: نافذة تنبيه موحدة -->
+  <div class="modal-backdrop confirm-layer" id="noticeModal" role="dialog" aria-modal="true" aria-labelledby="noticeModalTitle">
+    <div class="modal-box" style="max-width: 400px;">
+      <div class="modal-header">
+        <h2 id="noticeModalTitle">تنبيه</h2>
+        <button type="button" class="close-btn" data-close-modal="noticeModal" aria-label="إغلاق">✕</button>
+      </div>
+      <p id="noticeModalMessage" style="margin: 0 0 16px;"></p>
+      <button type="button" class="primary" data-close-modal="noticeModal" style="width: 100%;">حسناً</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "gam3ia_periods_ar_v11";
+    const THEME_KEY = "gam3ia_theme_v1";
+
+    let pendingConfirmAction = null;
+    let activeSwapSourceId = null;
+    let activeShiftSourceId = null;
+
+    function showConfirmModal(title, message, onConfirm) {
+      document.getElementById("confirmModalTitle").textContent = title;
+      document.getElementById("confirmModalMessage").textContent = message;
+      pendingConfirmAction = onConfirm;
+      openModal("confirmModal");
+    }
+
+    function showNoticeModal(title, message) {
+      document.getElementById("noticeModalTitle").textContent = title;
+      document.getElementById("noticeModalMessage").textContent = message;
+      openModal("noticeModal");
+    }
+
+    function createGam3ia(title, amountPerPeriod, totalPlaces, periodUnit, startDate, members = []) {
+      const places = Math.max(1, Number(totalPlaces) || 1);
+      return {
+        id: crypto.randomUUID(),
+        title,
+        amountPerPeriod: Number(amountPerPeriod) || 1000,
+        totalPlaces: places,
+        periodUnit: periodUnit || "month",
+        startDate: startDate || new Date().toISOString().slice(0, 10),
+        activePeriod: 1,
+        members,
+        payments: {},
+        receipts: {}
+      };
+    }
+
+    function defaultState() {
+      const today = new Date().toISOString().slice(0, 10);
+      const g1 = createGam3ia("جمعية العائلة", 1000, 4, "month", today, [
+        { id: crypto.randomUUID(), name: "أحمد", payoutRound: 1 },
+        { id: crypto.randomUUID(), name: "سارة", payoutRound: 2 },
+        { id: crypto.randomUUID(), name: "محمود", payoutRound: 3 },
+        { id: crypto.randomUUID(), name: "نادية", payoutRound: 4 }
+      ]);
+      const g2 = createGam3ia("جمعية الشغل", 500, 3, "week", today, [
+        { id: crypto.randomUUID(), name: "كريم", payoutRound: 1 },
+        { id: crypto.randomUUID(), name: "ياسمين", payoutRound: 2 },
+        { id: crypto.randomUUID(), name: "عمر", payoutRound: 3 }
+      ]);
+      return {
+        activeGam3iaId: g1.id,
+        userSettings: {
+          recipientNoPay: true,
+          showSummaryCol: true
+        },
+        savedPeople: ["أحمد", "سارة", "محمود", "نادية", "كريم", "ياسمين", "عمر"],
+        gam3iat: [g1, g2]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.gam3iat) || parsed.gam3iat.length === 0) {
+          return defaultState();
+        }
+        if (!Array.isArray(parsed.savedPeople)) parsed.savedPeople = [];
+        if (!parsed.userSettings) {
+          parsed.userSettings = { recipientNoPay: true, showSummaryCol: true };
+        } else {
+          if (typeof parsed.userSettings.recipientNoPay !== "boolean") {
+            parsed.userSettings.recipientNoPay = true;
+          }
+          if (typeof parsed.userSettings.showSummaryCol !== "boolean") {
+            parsed.userSettings.showSummaryCol = true;
+          }
+        }
+        return parsed;
+      } catch {
+        return defaultState();
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add("open");
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove("open");
+      if (id === "confirmModal") pendingConfirmAction = null;
+      if (id === "swapMemberModal") activeSwapSourceId = null;
+      if (id === "shiftMemberModal") activeShiftSourceId = null;
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      const btn = document.getElementById("themeToggleBtn");
+      btn.textContent = theme === "dark" ? "☀️ الوضع الفاتح" : "🌙 الوضع الليلي";
+      localStorage.setItem(THEME_KEY, theme);
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem(THEME_KEY) || "light";
+      applyTheme(saved);
+    }
+
+    function getActiveGam3ia() {
+      let current = state.gam3iat.find(g => g.id === state.activeGam3iaId);
+      if (!current) {
+        current = state.gam3iat[0];
+        state.activeGam3iaId = current.id;
+      }
+      if (!current.receipts) current.receipts = {};
+      if (!current.payments) current.payments = {};
+      if (!current.totalPlaces) current.totalPlaces = Math.max(1, current.members.length);
+      if (!current.periodUnit) current.periodUnit = "month";
+      if (!current.activePeriod) current.activePeriod = 1;
+      return current;
+    }
+
+    function formatMoney(val) {
+      return `${Number(val || 0).toLocaleString("ar-EG")} ج.م`;
+    }
+
+    function addPeriodOffset(startDateStr, periodNum, unit) {
+      const base = new Date(startDateStr + "T00:00:00");
+      if (Number.isNaN(base.getTime())) return null;
+      const offset = Math.max(0, Number(periodNum || 1) - 1);
+      if (unit === "day") {
+        return new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
+      }
+      if (unit === "week") {
+        return new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset * 7);
+      }
+      return new Date(base.getFullYear(), base.getMonth() + offset, base.getDate());
+    }
+
+    function getPeriodDateText(startDateStr, periodNum, unit) {
+      const d = addPeriodOffset(startDateStr, periodNum, unit);
+      if (!d) return "—";
+      return d.toLocaleDateString("ar-EG", { year: "numeric", month: "short", day: "numeric" });
+    }
+
+    function formatTime(isoStr) {
+      if (!isoStr) return "—";
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return "—";
+      return d.toLocaleString("ar-EG", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function getPaymentRecord(g, periodNum, memberId) {
+      return g.payments?.[periodNum]?.[memberId] || null;
+    }
+
+    function getReceiptRecord(g, periodNum) {
+      return g.receipts?.[periodNum] || null;
+    }
+
+    function getPaidPeriodsSummary(g, memberId, totalPlaces) {
+      const tokens = [];
+      for (let p = 1; p <= totalPlaces; p++) {
+        tokens.push(getPaymentRecord(g, p, memberId) ? String(p) : "-");
+      }
+      return tokens.join(" ");
+    }
+
+    function getSortedMembers(g) {
+      return [...g.members].sort((a, b) => Number(a.payoutRound) - Number(b.payoutRound));
+    }
+
+    function openSwapModal(sourceId) {
+      const g = getActiveGam3ia();
+      const source = g.members.find(m => m.id === sourceId);
+      const others = getSortedMembers(g).filter(m => m.id !== sourceId);
+      if (!source || others.length === 0) {
+        showNoticeModal("تعذر التبديل", "لا يوجد عضو آخر متاح للتبديل معه.");
+        return;
+      }
+      activeSwapSourceId = sourceId;
+      document.getElementById("swapSourceInfo").textContent =
+        `العضو الحالي: ${source.name} (دور ${source.payoutRound})`;
+
+      const select = document.getElementById("swapTargetSelect");
+      select.innerHTML = others.map(o =>
+        `<option value="${o.id}">${escapeHtml(o.name)} — دور ${o.payoutRound}</option>`
+      ).join("");
+
+      openModal("swapMemberModal");
+    }
+
+    function openShiftModal(sourceId) {
+      const g = getActiveGam3ia();
+      const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
+      const source = g.members.find(m => m.id === sourceId);
+      if (!source) return;
+
+      activeShiftSourceId = sourceId;
+      document.getElementById("shiftSourceInfo").textContent =
+        `العضو الحالي: ${source.name} (دور ${source.payoutRound})`;
+
+      const maxRound = Math.max(totalPlaces, g.members.length);
+      const select = document.getElementById("shiftTargetRoundSelect");
+      select.innerHTML = Array.from({ length: maxRound }, (_, i) => {
+        const r = i + 1;
+        return `<option value="${r}" ${r === Number(source.payoutRound) ? "selected" : ""}>دور ${r} (${getPeriodDateText(g.startDate, r, g.periodUnit)})</option>`;
+      }).join("");
+
+      openModal("shiftMemberModal");
+    }
+
+    function executeSwap(sourceId, targetId) {
+      const g = getActiveGam3ia();
+      const m1 = g.members.find(m => m.id === sourceId);
+      const m2 = g.members.find(m => m.id === targetId);
+      if (!m1 || !m2) return;
+
+      const tempRound = Number(m1.payoutRound);
+      m1.payoutRound = Number(m2.payoutRound);
+      m2.payoutRound = tempRound;
+
+      saveState();
+      render();
+    }
+
+    function executeShift(sourceId, newRound) {
+      const g = getActiveGam3ia();
+      const ordered = getSortedMembers(g);
+      const idx = ordered.findIndex(m => m.id === sourceId);
+      if (idx === -1) return;
+
+      const [moved] = ordered.splice(idx, 1);
+      const clampedPos = Math.max(0, Math.min(ordered.length, Number(newRound) - 1));
+      ordered.splice(clampedPos, 0, moved);
+
+      ordered.forEach((m, i) => {
+        m.payoutRound = i + 1;
+      });
+      g.members = ordered;
+
+      saveState();
+      render();
+    }
+
+    function togglePayment(memberId) {
+      const g = getActiveGam3ia();
+      const p = g.activePeriod;
+      if (!g.payments[p]) g.payments[p] = {};
+      if (g.payments[p][memberId]) {
+        delete g.payments[p][memberId];
+      } else {
+        g.payments[p][memberId] = { paidAt: new Date().toISOString() };
+      }
+      saveState();
+      render();
+    }
+
+    function toggleReceipt(memberId) {
+      const g = getActiveGam3ia();
+      const p = g.activePeriod;
+      const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
+      if (!g.receipts) g.receipts = {};
+      if (!g.payments[p]) g.payments[p] = {};
+
+      if (g.receipts[p] && g.receipts[p].memberId === memberId) {
+        delete g.receipts[p];
+        if (recipientNoPay && g.payments[p][memberId]) {
+          delete g.payments[p][memberId];
+        }
+      } else {
+        const nowIso = new Date().toISOString();
+        g.receipts[p] = { memberId, receivedAt: nowIso };
+        if (recipientNoPay) {
+          g.payments[p][memberId] = { paidAt: nowIso };
+        }
+      }
+      saveState();
+      render();
+    }
+
+    function requestRemoveMember(memberId) {
+      const g = getActiveGam3ia();
+      const target = g.members.find(m => m.id === memberId);
+      if (!target) return;
+      showConfirmModal(
+        "تأكيد حذف عضو",
+        `هل تريد حذف العضو "${target.name}" من الجمعية؟ سيتم حذف سجلاته المرتبطة.`,
+        () => {
+          g.members = g.members.filter(m => m.id !== memberId);
+          Object.keys(g.payments).forEach(p => {
+            if (g.payments[p]) delete g.payments[p][memberId];
+          });
+          Object.keys(g.receipts).forEach(p => {
+            if (g.receipts[p]?.memberId === memberId) delete g.receipts[p];
+          });
+          saveState();
+          render();
+        }
+      );
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function unitLabel(unit) {
+      if (unit === "week") return "أسبوعي";
+      if (unit === "day") return "يومي";
+      return "شهري";
+    }
+
+    function render() {
+      const g = getActiveGam3ia();
+      const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
+      if (g.activePeriod > totalPlaces) g.activePeriod = 1;
+      if (g.activePeriod < 1) g.activePeriod = 1;
+
+      const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
+      const showSummaryCol = Boolean(state.userSettings?.showSummaryCol);
+
+      const contributingPlaces = recipientNoPay ? Math.max(0, totalPlaces - 1) : totalPlaces;
+      const potAmount = contributingPlaces * Number(g.amountPerPeriod || 0);
+
+      const periodPayments = g.payments[g.activePeriod] || {};
+      const paidCount = g.members.filter(m => Boolean(periodPayments[m.id])).length;
+      const collectedAmount = paidCount * Number(g.amountPerPeriod || 0);
+      const recipient = g.members.find(m => Number(m.payoutRound) === g.activePeriod);
+      const receipt = getReceiptRecord(g, g.activePeriod);
+
+      // قائمة الجمعيات
+      const gam3iaSelect = document.getElementById("gam3iaSelect");
+      gam3iaSelect.innerHTML = state.gam3iat.map(item =>
+        `<option value="${item.id}" ${item.id === g.id ? "selected" : ""}>${escapeHtml(item.title)} (${item.members.length}/${item.totalPlaces})</option>`
+      ).join("");
+
+      const emptyPlaces = Math.max(0, totalPlaces - g.members.length);
+      document.getElementById("gam3iaSummary").textContent =
+        `النظام: ${unitLabel(g.periodUnit)} • الأماكن: ${g.members.length}/${totalPlaces} (متاح: ${emptyPlaces}) • قيمة القبض: ${formatMoney(potAmount)}`;
+
+      const openAddBtn = document.getElementById("openAddMemberBtn");
+      openAddBtn.textContent = emptyPlaces > 0
+        ? `👤 إضافة عضو (متاح ${emptyPlaces})`
+        : "👤 الأماكن مكتملة";
+
+      // مزامنة حقول المودالات
+      document.getElementById("titleInput").value = g.title;
+      document.getElementById("amountInput").value = g.amountPerPeriod;
+      document.getElementById("totalPlacesInput").value = totalPlaces;
+      document.getElementById("periodUnitInput").value = g.periodUnit;
+      document.getElementById("startDateInput").value = g.startDate;
+      document.getElementById("recipientNoPayInput").checked = recipientNoPay;
+      document.getElementById("showSummaryColInput").checked = showSummaryCol;
+
+      // قائمة الأعضاء داخل إعدادات الجمعية (تبديل، نقل مع إزاحة، حذف)
+      const sorted = getSortedMembers(g);
+      const settingsMembersList = document.getElementById("settingsMembersList");
+      if (sorted.length === 0) {
+        settingsMembersList.innerHTML = `<div class="muted" style="margin-top: 8px; font-size: 0.88rem;">لا يوجد أعضاء في هذه الجمعية.</div>`;
+      } else {
+        settingsMembersList.innerHTML = sorted.map(m => `
+          <div class="member-manage-item">
+            <div>
+              <strong>${escapeHtml(m.name)}</strong>
+              <div class="meta-line">دور ${m.payoutRound} • ${getPeriodDateText(g.startDate, m.payoutRound, g.periodUnit)}</div>
+            </div>
+            <div class="member-manage-actions">
+              <button type="button" class="sm" ${sorted.length < 2 ? "disabled" : ""} onclick="window.__openSwap('${m.id}')">تبديل مع...</button>
+              <button type="button" class="sm" onclick="window.__openShift('${m.id}')">نقل إلى...</button>
+              <button type="button" class="sm danger" onclick="window.__removeMember('${m.id}')">حذف</button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      // قائمة الأشخاص المحفوظين
+      const savedSelect = document.getElementById("savedPersonSelect");
+      const uniquePeople = [...new Set(state.savedPeople)].sort((a, b) => a.localeCompare(b, "ar"));
+      savedSelect.innerHTML = `<option value="">-- اختر من المحفوظين أو اكتب اسماً جديداً --</option>` +
+        uniquePeople.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
+
+      // الإحصائيات
+      document.getElementById("stats").innerHTML = `
+        <div class="stat">
+          <div class="label">الأعضاء / الأماكن</div>
+          <div class="value">${g.members.length} / ${totalPlaces}</div>
+        </div>
+        <div class="stat">
+          <div class="label">قيمة القبض للدور</div>
+          <div class="value">${formatMoney(potAmount)}</div>
+        </div>
+        <div class="stat">
+          <div class="label">المحصّل (فترة ${g.activePeriod})</div>
+          <div class="value">${formatMoney(collectedAmount)}</div>
+        </div>
+        <div class="stat">
+          <div class="label">المستلم هذا الدور</div>
+          <div class="value">${recipient ? escapeHtml(recipient.name) : "غير محدد"}</div>
+        </div>
+      `;
+
+      // قائمة الفترات مع التاريخ واسم صاحب الدور
+      const periodSelect = document.getElementById("periodSelect");
+      periodSelect.innerHTML = Array.from({ length: totalPlaces }, (_, i) => {
+        const p = i + 1;
+        const pRecipient = g.members.find(m => Number(m.payoutRound) === p);
+        const ownerLabel = pRecipient ? `دور ${pRecipient.name}` : "دور غير محدد";
+        const dateText = getPeriodDateText(g.startDate, p, g.periodUnit);
+        return `<option value="${p}" ${p === g.activePeriod ? "selected" : ""}>فترة ${p} • ${dateText} • ${escapeHtml(ownerLabel)}</option>`;
+      }).join("");
+
+      const activeDateText = getPeriodDateText(g.startDate, g.activePeriod, g.periodUnit);
+      document.getElementById("periodTitle").textContent =
+        `${g.title} — فترة ${g.activePeriod} • ${activeDateText}${recipient ? ` • دور ${recipient.name}` : ""}`;
+      document.getElementById("periodDetails").textContent =
+        `المستحق للقبض: ${recipient ? `${recipient.name} (${formatMoney(potAmount)})` : "غير محدد"}`;
+
+      // رأس الجدول
+      const thead = document.getElementById("membersHead");
+      if (showSummaryCol) {
+        thead.innerHTML = `
+          <tr>
+            <th>الدور وتاريخ القبض</th>
+            <th>العضو</th>
+            <th>الفترات المدفوعة</th>
+            <th>حالة الفترة ${g.activePeriod}</th>
+            <th>الإجراءات</th>
+          </tr>
+        `;
+      } else {
+        thead.innerHTML = `
+          <tr>
+            <th>الدور وتاريخ القبض</th>
+            <th>العضو</th>
+            <th>الحالة والوقت</th>
+            <th>الإجراءات</th>
+          </tr>
+        `;
+      }
+
+      const tbody = document.getElementById("membersBody");
+      const colSpan = showSummaryCol ? 5 : 4;
+
+      if (sorted.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${colSpan}" class="muted">لا يوجد أعضاء بعد. اضغط على "إضافة عضو" بالأعلى.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = sorted.map(member => {
+        const payRec = getPaymentRecord(g, g.activePeriod, member.id);
+        const isPaid = Boolean(payRec);
+        const isRecipient = Number(member.payoutRound) === g.activePeriod;
+        const hasReceived = isRecipient && receipt && receipt.memberId === member.id;
+        const hidePayBtn = recipientNoPay && isRecipient;
+        const paidSummary = getPaidPeriodsSummary(g, member.id, totalPlaces);
+
+        return `
+          <tr class="${isRecipient ? "recipient-row" : ""}">
+            <td>
+              <strong>دور ${member.payoutRound}</strong>
+              <div class="meta-line">تاريخ القبض: ${getPeriodDateText(g.startDate, member.payoutRound, g.periodUnit)}</div>
+              ${isRecipient ? '<div style="margin-top: 3px;"><span class="badge payout">يستلم الجمعية</span></div>' : ""}
+            </td>
+            <td>
+              <strong>${escapeHtml(member.name)}</strong>
+              <div class="meta-line">القسط: ${formatMoney(g.amountPerPeriod)}</div>
+            </td>
+            ${showSummaryCol ? `
+              <td>
+                <span class="periods-strip" title="الفترات المدفوعة">${escapeHtml(paidSummary)}</span>
+              </td>
+            ` : ""}
+            <td>
+              <div>
+                <span class="badge ${isPaid ? "ok" : "warn"}">${isPaid ? "مدفوع" : "لم يدفع"}</span>
+                ${isPaid ? `<div class="meta-line">وقت الدفع: ${formatTime(payRec.paidAt)}</div>` : ""}
+              </div>
+              ${isRecipient ? `
+                <div style="margin-top: 4px;">
+                  <span class="badge ${hasReceived ? "ok" : "warn"}">${hasReceived ? "تم الاستلام" : "لم يستلم بعد"}</span>
+                  ${hasReceived ? `<div class="meta-line">وقت الاستلام: ${formatTime(receipt.receivedAt)}</div>` : ""}
+                </div>
+              ` : ""}
+            </td>
+            <td>
+              <div class="actions-cell">
+                ${!hidePayBtn ? `
+                  <button type="button" class="sm" onclick="window.__togglePayment('${member.id}')">
+                    ${isPaid ? "إلغاء الدفع" : "تأكيد الدفع"}
+                  </button>
+                ` : ""}
+                ${isRecipient ? `
+                  <button type="button" class="sm primary" onclick="window.__toggleReceipt('${member.id}')">
+                    ${hasReceived ? "إلغاء الاستلام" : "تأكيد الاستلام"}
+                  </button>
+                ` : ""}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    window.__togglePayment = togglePayment;
+    window.__toggleReceipt = toggleReceipt;
+    window.__removeMember = requestRemoveMember;
+    window.__openSwap = openSwapModal;
+    window.__openShift = openShiftModal;
+
+    // تأكيد التبديل في Modal
+    document.getElementById("confirmSwapBtn").addEventListener("click", () => {
+      const sourceId = activeSwapSourceId;
+      const targetId = document.getElementById("swapTargetSelect").value;
+      if (!sourceId || !targetId) return;
+      const g = getActiveGam3ia();
+      const s = g.members.find(m => m.id === sourceId);
+      const t = g.members.find(m => m.id === targetId);
+      if (!s || !t) return;
+
+      showConfirmModal(
+        "تأكيد تبديل الأدوار",
+        `تبديل دور "${s.name}" (دور ${s.payoutRound}) مع "${t.name}" (دور ${t.payoutRound})؟`,
+        () => {
+          executeSwap(sourceId, targetId);
+          closeModal("swapMemberModal");
+        }
+      );
+    });
+
+    // تأكيد النقل والإزاحة في Modal
+    document.getElementById("confirmShiftBtn").addEventListener("click", () => {
+      const sourceId = activeShiftSourceId;
+      const newRound = Number(document.getElementById("shiftTargetRoundSelect").value);
+      if (!sourceId || !newRound) return;
+      const g = getActiveGam3ia();
+      const s = g.members.find(m => m.id === sourceId);
+      if (!s) return;
+
+      showConfirmModal(
+        "تأكيد النقل وإزاحة الأدوار",
+        `نقل "${s.name}" إلى دور ${newRound} وإزاحة باقي الأعضاء تلقائياً؟`,
+        () => {
+          executeShift(sourceId, newRound);
+          closeModal("shiftMemberModal");
+        }
+      );
+    });
+
+    // زر تأكيد المودال الموحد
+    document.getElementById("confirmModalOkBtn").addEventListener("click", () => {
+      const action = pendingConfirmAction;
+      closeModal("confirmModal");
+      if (typeof action === "function") action();
+    });
+
+    // فتح وإغلاق Modals
+    document.getElementById("openNewGam3iaBtn").addEventListener("click", () => {
+      document.getElementById("newGam3iaNameInput").value = "";
+      document.getElementById("newGam3iaAmountInput").value = "1000";
+      document.getElementById("newGam3iaPlacesInput").value = "10";
+      document.getElementById("newGam3iaUnitInput").value = "month";
+      document.getElementById("newGam3iaStartInput").value = new Date().toISOString().slice(0, 10);
+      openModal("newGam3iaModal");
+      setTimeout(() => document.getElementById("newGam3iaNameInput").focus(), 50);
+    });
+
+    document.getElementById("openGam3iaSettingsBtn").addEventListener("click", () => {
+      openModal("gam3iaSettingsModal");
+    });
+
+    document.getElementById("openAddMemberBtn").addEventListener("click", () => {
+      const g = getActiveGam3ia();
+      const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
+      const isFull = g.members.length >= totalPlaces;
+
+      document.getElementById("fullPlacesNotice").style.display = isFull ? "block" : "none";
+      document.getElementById("savedPersonSelect").disabled = isFull;
+      document.getElementById("memberNameInput").disabled = isFull;
+      document.getElementById("payoutRoundInput").disabled = isFull;
+      document.getElementById("submitAddMemberBtn").disabled = isFull;
+
+      document.getElementById("placesQuotaText").textContent =
+        `الأماكن المشغولة: ${g.members.length} من ${totalPlaces} (أقصى دور مسموح: ${totalPlaces}).`;
+
+      const usedRounds = new Set(g.members.map(m => Number(m.payoutRound)));
+      let suggestedRound = 1;
+      for (let r = 1; r <= totalPlaces; r++) {
+        if (!usedRounds.has(r)) {
+          suggestedRound = r;
+          break;
+        }
+      }
+      const roundInput = document.getElementById("payoutRoundInput");
+      roundInput.max = String(totalPlaces);
+      roundInput.value = String(suggestedRound);
+
+      openModal("addMemberModal");
+      if (!isFull) {
+        setTimeout(() => document.getElementById("memberNameInput").focus(), 50);
+      }
+    });
+
+    document.getElementById("openGeneralSettingsBtn").addEventListener("click", () => {
+      openModal("generalSettingsModal");
+    });
+
+    document.querySelectorAll("[data-close-modal]").forEach(btn => {
+      btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close-modal")));
+    });
+
+    document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) closeModal(backdrop.id);
+      });
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        const openModals = [...document.querySelectorAll(".modal-backdrop.open")];
+        const topModal = openModals[openModals.length - 1];
+        if (topModal) closeModal(topModal.id);
+      }
+    });
+
+    // إنشاء جمعية جديدة
+    document.getElementById("newGam3iaForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("newGam3iaNameInput").value.trim();
+      if (!name) return;
+      const amount = Math.max(1, Number(document.getElementById("newGam3iaAmountInput").value) || 1000);
+      const places = Math.max(1, Number(document.getElementById("newGam3iaPlacesInput").value) || 10);
+      const unit = document.getElementById("newGam3iaUnitInput").value;
+      const startDate = document.getElementById("newGam3iaStartInput").value || new Date().toISOString().slice(0, 10);
+
+      const newG = createGam3ia(name, amount, places, unit, startDate, []);
+      state.gam3iat.push(newG);
+      state.activeGam3iaId = newG.id;
+      saveState();
+      closeModal("newGam3iaModal");
+      render();
+    });
+
+    // إعدادات عامة
+    document.getElementById("showSummaryColInput").addEventListener("change", (e) => {
+      state.userSettings.showSummaryCol = e.target.checked;
+      saveState();
+      render();
+    });
+
+    document.getElementById("recipientNoPayInput").addEventListener("change", (e) => {
+      state.userSettings.recipientNoPay = e.target.checked;
+      saveState();
+      render();
+    });
+
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") || "light";
+      applyTheme(current === "dark" ? "light" : "dark");
+    });
+
+    // اختيار وحذف الجمعية عبر Modal
+    document.getElementById("gam3iaSelect").addEventListener("change", (e) => {
+      state.activeGam3iaId = e.target.value;
+      saveState();
+      render();
+    });
+
+    document.getElementById("openDeleteGam3iaModalBtn").addEventListener("click", () => {
+      if (state.gam3iat.length <= 1) {
+        showNoticeModal("تنبيه", "يجب أن تبقى جمعية واحدة على الأقل.");
+        return;
+      }
+      const g = getActiveGam3ia();
+      showConfirmModal(
+        "تأكيد حذف الجمعية",
+        `هل أنت متأكد من حذف "${g.title}" وكل بياناتها؟`,
+        () => {
+          state.gam3iat = state.gam3iat.filter(item => item.id !== g.id);
+          state.activeGam3iaId = state.gam3iat[0].id;
+          saveState();
+          render();
+        }
+      );
+    });
+
+    // حفظ إعدادات الجمعية
+    document.getElementById("settingsForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const g = getActiveGam3ia();
+      g.title = document.getElementById("titleInput").value.trim() || "جمعية جديدة";
+      g.amountPerPeriod = Math.max(1, Number(document.getElementById("amountInput").value));
+      g.totalPlaces = Math.max(1, Number(document.getElementById("totalPlacesInput").value));
+      g.periodUnit = document.getElementById("periodUnitInput").value;
+      g.startDate = document.getElementById("startDateInput").value;
+      saveState();
+      closeModal("gam3iaSettingsModal");
+      render();
+    });
+
+    // إضافة عضو
+    document.getElementById("savedPersonSelect").addEventListener("change", (e) => {
+      if (e.target.value) {
+        document.getElementById("memberNameInput").value = e.target.value;
+      }
+    });
+
+    document.getElementById("memberForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const g = getActiveGam3ia();
+      const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
+      if (g.members.length >= totalPlaces) {
+        showNoticeModal("الأماكن مكتملة", "اكتمل عدد الأماكن المحدد لهذه الجمعية ولا يمكن إضافة أعضاء جدد.");
+        return;
+      }
+
+      const nameInput = document.getElementById("memberNameInput");
+      const roundInput = document.getElementById("payoutRoundInput");
+      const name = nameInput.value.trim();
+      let payoutRound = Math.max(1, Number(roundInput.value));
+      if (payoutRound > totalPlaces) payoutRound = totalPlaces;
+      if (!name) return;
+
+      if (!state.savedPeople.includes(name)) {
+        state.savedPeople.push(name);
+      }
+
+      g.members.push({
+        id: crypto.randomUUID(),
+        name,
+        payoutRound
+      });
+      nameInput.value = "";
+      document.getElementById("savedPersonSelect").value = "";
+      saveState();
+      closeModal("addMemberModal");
+      render();
+    });
+
+    document.getElementById("periodSelect").addEventListener("change", (e) => {
+      const g = getActiveGam3ia();
+      g.activePeriod = Number(e.target.value);
+      saveState();
+      render();
+    });
+
+    document.getElementById("openResetConfirmBtn").addEventListener("click", () => {
+      showConfirmModal(
+        "استعادة البيانات التجريبية",
+        "هل تريد استعادة البيانات التجريبية ومسح التعديلات الحالية؟",
+        () => {
+          state = defaultState();
+          saveState();
+          closeModal("generalSettingsModal");
+          render();
+        }
+      );
+    });
+
+    initTheme();
+    render();
+  </script>
+</body>
+</html>
