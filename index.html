@@ -266,6 +266,21 @@
       font-size: 0.88rem;
     }
 
+    .checkbox-row.sub-setting {
+      margin-top: 8px;
+      margin-inline-start: 24px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--th-bg);
+      border: 1px dashed var(--border);
+      font-size: 0.84rem;
+    }
+
+    .checkbox-row.disabled-setting {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
     .checkbox-row input[type="checkbox"] {
       width: 20px;
       height: 20px;
@@ -273,6 +288,15 @@
       cursor: pointer;
       flex-shrink: 0;
       margin-top: 2px;
+    }
+
+    .checkbox-row.sub-setting input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+    }
+
+    .checkbox-row.disabled-setting input[type="checkbox"] {
+      cursor: not-allowed;
     }
 
     button {
@@ -889,7 +913,12 @@
 
         <label class="checkbox-row">
           <input type="checkbox" id="recipientNoPayInput" />
-          <span>إخفاء زر الدفع عن المستلم في دوره (لا يدفع لنفسه)</span>
+          <span>إخفاء زر الدفع عن المستلم في دوره وتسجيله مدفوعاً تلقائياً (دون خصم من الإجمالي)</span>
+        </label>
+
+        <label class="checkbox-row sub-setting" id="deductRecipientShareRow">
+          <input type="checkbox" id="deductRecipientShareInput" />
+          <span>خصم حصة المستلم من الإجمالي وإخفاء زر الدفع عنه (متاح عند إيقاف التسجيل التلقائي للدفع)</span>
         </label>
 
         <p class="sub" style="margin-top: 8px;">
@@ -980,7 +1009,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "gam3ia_periods_ar_v14";
+    const STORAGE_KEY = "gam3ia_periods_ar_v16";
     const THEME_KEY = "gam3ia_theme_v1";
     const DEMO_TITLES = ["جمعية العائلة", "جمعية الشغل"];
 
@@ -1081,12 +1110,24 @@
       return {
         activeGam3iaId: g1.id,
         userSettings: {
-          recipientNoPay: true,
+          recipientNoPay: false,
+          deductRecipientShare: false,
           showSummaryCol: true
         },
         savedPeople: ["أحمد", "سارة", "محمود", "نادية", "كريم", "ياسمين", "عمر", "ليلى", "طارق"],
         gam3iat: [g1, g2]
       };
+    }
+
+    function normalizeUserSettings(rawSettings) {
+      const settings = rawSettings || {};
+      const recipientNoPay = typeof settings.recipientNoPay === "boolean" ? settings.recipientNoPay : false;
+      let deductRecipientShare = typeof settings.deductRecipientShare === "boolean" ? settings.deductRecipientShare : false;
+      if (recipientNoPay) {
+        deductRecipientShare = false;
+      }
+      const showSummaryCol = typeof settings.showSummaryCol === "boolean" ? settings.showSummaryCol : true;
+      return { recipientNoPay, deductRecipientShare, showSummaryCol };
     }
 
     function loadState() {
@@ -1098,16 +1139,7 @@
           return defaultState();
         }
         if (!Array.isArray(parsed.savedPeople)) parsed.savedPeople = [];
-        if (!parsed.userSettings) {
-          parsed.userSettings = { recipientNoPay: true, showSummaryCol: true };
-        } else {
-          if (typeof parsed.userSettings.recipientNoPay !== "boolean") {
-            parsed.userSettings.recipientNoPay = true;
-          }
-          if (typeof parsed.userSettings.showSummaryCol !== "boolean") {
-            parsed.userSettings.showSummaryCol = true;
-          }
-        }
+        parsed.userSettings = normalizeUserSettings(parsed.userSettings);
         return parsed;
       } catch {
         return defaultState();
@@ -1230,31 +1262,22 @@
     function getRoundPotAmount(g, roundNum) {
       const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
       const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
+      const deductRecipientShare = Boolean(!recipientNoPay && state.userSettings?.deductRecipientShare);
+
       const roundTotalPay = getRoundTotalPay(g, roundNum);
       const baseRoundAmount = roundTotalPay > 0 ? roundTotalPay : Number(g.amountPerPeriod || 0);
+      const fullPot = baseRoundAmount * totalPlaces;
 
-      if (!recipientNoPay) {
-        return baseRoundAmount * totalPlaces;
+      if (!deductRecipientShare) {
+        return fullPot;
       }
 
       const roundMembers = getRoundMembers(g, roundNum);
-      const contributingRounds = Math.max(0, totalPlaces - 1);
-      const otherRoundsSum = Array.from({ length: totalPlaces }, (_, idx) => idx + 1)
-        .filter(p => p !== Number(roundNum))
-        .reduce((sum, p) => {
-          const pTotal = getRoundTotalPay(g, p);
-          return sum + (pTotal > 0 ? pTotal : Number(g.amountPerPeriod || 0));
-        }, 0);
-
-      if (roundMembers.length <= 1) {
-        return otherRoundsSum > 0 ? otherRoundsSum : contributingRounds * Number(g.amountPerPeriod || 0);
+      if (roundMembers.length === 0) {
+        return Math.max(0, fullPot - baseRoundAmount);
       }
-
-      const recipientRatio = getMemberPayoutShareRatio(g, roundMembers[0]);
-      const otherParticipantsRatio = Math.max(0, 1 - recipientRatio);
-      const fromOtherRounds = otherRoundsSum > 0 ? otherRoundsSum : contributingRounds * Number(g.amountPerPeriod || 0);
-      const fromSameRoundOthers = baseRoundAmount * otherParticipantsRatio;
-      return fromOtherRounds + fromSameRoundOthers;
+      const recipientDeduction = roundMembers.reduce((sum, m) => sum + getMemberPayAmount(g, m), 0);
+      return Math.max(0, fullPot - recipientDeduction);
     }
 
     function getMemberReceiveAmount(g, member) {
@@ -1290,6 +1313,24 @@
 
     function getSortedMembers(g) {
       return [...g.members].sort((a, b) => Number(a.payoutRound) - Number(b.payoutRound));
+    }
+
+    function syncGeneralSettingsUI() {
+      const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
+      if (recipientNoPay) {
+        state.userSettings.deductRecipientShare = false;
+      }
+      const deductRecipientShare = Boolean(!recipientNoPay && state.userSettings?.deductRecipientShare);
+      const showSummaryCol = Boolean(state.userSettings?.showSummaryCol);
+
+      document.getElementById("showSummaryColInput").checked = showSummaryCol;
+      document.getElementById("recipientNoPayInput").checked = recipientNoPay;
+
+      const deductInput = document.getElementById("deductRecipientShareInput");
+      const deductRow = document.getElementById("deductRecipientShareRow");
+      deductInput.disabled = recipientNoPay;
+      deductInput.checked = deductRecipientShare;
+      deductRow.classList.toggle("disabled-setting", recipientNoPay);
     }
 
     function openSwapModal(sourceId) {
@@ -1672,6 +1713,7 @@
       if (g.activePeriod < 1) g.activePeriod = 1;
 
       const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
+      const deductRecipientShare = Boolean(!recipientNoPay && state.userSettings?.deductRecipientShare);
       const showSummaryCol = Boolean(state.userSettings?.showSummaryCol);
 
       const potAmount = getRoundPotAmount(g, g.activePeriod);
@@ -1686,7 +1728,7 @@
       ).join("");
 
       document.getElementById("gam3iaSummary").textContent =
-        `${unitLabel(g.periodUnit)} • الأدوار: ${totalPlaces} • المشاركون: ${g.members.length} • قيمة الدور: ${formatMoney(g.amountPerPeriod)} • قبض الدور ${g.activePeriod}: ${formatMoney(potAmount)}`;
+        `${unitLabel(g.periodUnit)} • الأدوار: ${totalPlaces} • المشاركون: ${g.members.length} • قيمة الدور: ${formatMoney(g.amountPerPeriod)} • قبض الدور ${g.activePeriod}: ${formatMoney(potAmount)}${deductRecipientShare ? " (مخصوم حصة المستلم)" : ""}`;
 
       document.getElementById("openAddMemberBtn").textContent = `👤 إضافة عضو لدور`;
 
@@ -1695,8 +1737,7 @@
       document.getElementById("totalPlacesInput").value = totalPlaces;
       document.getElementById("periodUnitInput").value = g.periodUnit;
       document.getElementById("startDateInput").value = g.startDate;
-      document.getElementById("recipientNoPayInput").checked = recipientNoPay;
-      document.getElementById("showSummaryColInput").checked = showSummaryCol;
+      syncGeneralSettingsUI();
 
       const sorted = getSortedMembers(g);
       const settingsMembersList = document.getElementById("settingsMembersList");
@@ -1796,7 +1837,7 @@
         const isRecipient = Number(member.payoutRound) === g.activePeriod;
         const recRecord = isRecipient ? getReceiptRecord(g, g.activePeriod, member.id) : null;
         const hasReceived = Boolean(recRecord);
-        const hidePayBtn = recipientNoPay && isRecipient;
+        const hidePayBtn = isRecipient && (recipientNoPay || deductRecipientShare);
         const paidSummary = getPaidPeriodsSummary(g, member.id, totalPlaces);
         const memberPayAmt = getMemberPayAmount(g, member);
         const memberRecvAmt = getMemberReceiveAmount(g, member);
@@ -1854,7 +1895,7 @@
         const isRecipient = Number(member.payoutRound) === g.activePeriod;
         const recRecord = isRecipient ? getReceiptRecord(g, g.activePeriod, member.id) : null;
         const hasReceived = Boolean(recRecord);
-        const hidePayBtn = recipientNoPay && isRecipient;
+        const hidePayBtn = isRecipient && (recipientNoPay || deductRecipientShare);
         const paidSummary = getPaidPeriodsSummary(g, member.id, totalPlaces);
         const memberPayAmt = getMemberPayAmount(g, member);
         const memberRecvAmt = getMemberReceiveAmount(g, member);
@@ -1994,6 +2035,7 @@
     });
 
     document.getElementById("openGeneralSettingsBtn").addEventListener("click", () => {
+      syncGeneralSettingsUI();
       openModal("generalSettingsModal");
     });
 
@@ -2058,6 +2100,20 @@
 
     document.getElementById("recipientNoPayInput").addEventListener("change", (e) => {
       state.userSettings.recipientNoPay = e.target.checked;
+      if (e.target.checked) {
+        state.userSettings.deductRecipientShare = false;
+      }
+      saveState();
+      syncGeneralSettingsUI();
+      render();
+    });
+
+    document.getElementById("deductRecipientShareInput").addEventListener("change", (e) => {
+      if (state.userSettings.recipientNoPay) {
+        e.target.checked = false;
+        return;
+      }
+      state.userSettings.deductRecipientShare = e.target.checked;
       saveState();
       render();
     });
