@@ -492,6 +492,12 @@
       color: var(--warn-text);
     }
 
+    .badge.danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid var(--danger-border);
+    }
+
     .badge.payout {
       background: linear-gradient(160deg, #3a3efe, #8f32fe);
       color: #ffffff;
@@ -803,7 +809,7 @@
             <input id="newGam3iaNameInput" type="text" placeholder="مثال: جمعية الأصدقاء" required />
           </div>
           <div>
-            <label for="newGam3iaAmountInput">إجمالي قيمة الدور (ج.م)</label>
+            <label for="newGam3iaAmountInput">قيمة قسط الدور (ج.م)</label>
             <input id="newGam3iaAmountInput" type="number" min="1" step="any" value="1000" required />
           </div>
         </div>
@@ -852,7 +858,7 @@
             <input id="titleInput" type="text" required />
           </div>
           <div>
-            <label for="amountInput">إجمالي قيمة الدور (ج.م)</label>
+            <label for="amountInput">قيمة قسط الدور (ج.م)</label>
             <input id="amountInput" type="number" min="1" step="any" required />
           </div>
         </div>
@@ -876,7 +882,7 @@
         </div>
 
         <div class="alert-warn">
-          ⚠️ تحذير مهم: تغيير عدد الأدوار أو قيمة الدور في منتصف الجمعية قد يؤثر على حسابات الأدوار والمدفوعات السابقة.
+          ⚠️ تحذير مهم: تغيير عدد الأدوار أو قيمة قسط الدور في منتصف الجمعية قد يؤثر على حسابات الأدوار والمدفوعات السابقة.
         </div>
 
         <div class="modal-actions-row">
@@ -887,7 +893,7 @@
 
       <div class="manage-members-box">
         <h3 style="margin: 0 0 4px; font-size: 0.95rem;">كروت الأدوار وتوزيع الأشخاص (الدفع والاستلام)</h3>
-        <div class="sub">عدّل أسماء المشاركين وحصص الدفع في كل دور، وسيتم حساب حصة كل شخص في الاستلام تلقائياً.</div>
+        <div class="sub">عدّل أسماء المشاركين وحصص الدفع في كل دور بحيث لا يتجاوز مجموع الدور 100% من قيمة قسط الدور.</div>
         <div class="rounds-builder-list" id="settingsRoundsList"></div>
       </div>
 
@@ -1064,8 +1070,9 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "gam3ia_periods_ar_v17";
+    const STORAGE_KEY = "gam3ia_periods_ar_v18";
     const THEME_KEY = "gam3ia_theme_v1";
+    const EPSILON = 0.001;
 
     let pendingConfirmAction = null;
     let activeSwapSourceId = null;
@@ -1128,7 +1135,7 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("gam3ia_periods_ar_v17");
         if (!raw) {
           const initial = defaultState();
           localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
@@ -1141,7 +1148,9 @@
         const activeGam3iaId = gam3iat.some(g => g.id === parsed.activeGam3iaId)
           ? parsed.activeGam3iaId
           : (gam3iat[0]?.id || null);
-        return { activeGam3iaId, userSettings, savedPeople, gam3iat };
+        const normalized = { activeGam3iaId, userSettings, savedPeople, gam3iat };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+        return normalized;
       } catch {
         return defaultState();
       }
@@ -1246,13 +1255,17 @@
       });
     }
 
+    function getRoundBaseInstallment(g) {
+      return Math.max(0, Number(g.amountPerPeriod || 0));
+    }
+
     function getMemberPayAmount(g, member) {
       if (typeof member.payAmount === "number" && !Number.isNaN(member.payAmount)) {
         return Math.max(0, member.payAmount);
       }
       const roundMembers = g.members.filter(m => Number(m.payoutRound) === Number(member.payoutRound));
       const count = Math.max(1, roundMembers.length);
-      return Number(g.amountPerPeriod || 0) / count;
+      return getRoundBaseInstallment(g) / count;
     }
 
     function getRoundMembers(g, roundNum) {
@@ -1263,16 +1276,17 @@
       return getRoundMembers(g, roundNum).reduce((sum, m) => sum + getMemberPayAmount(g, m), 0);
     }
 
-    function getMemberPayoutShareRatio(g, member) {
-      const roundNum = Number(member.payoutRound);
-      const roundMembers = getRoundMembers(g, roundNum);
-      const memberPay = getMemberPayAmount(g, member);
-      const totalRoundPay = roundMembers.reduce((s, m) => s + getMemberPayAmount(g, m), 0);
+    function getRoundRemainingCapacity(g, roundNum) {
+      const baseRoundAmount = getRoundBaseInstallment(g);
+      const used = getRoundTotalPay(g, roundNum);
+      return Math.max(0, baseRoundAmount - used);
+    }
 
-      if (totalRoundPay > 0) {
-        return memberPay / totalRoundPay;
-      }
-      return roundMembers.length > 0 ? 1 / roundMembers.length : 1;
+    function getMemberPayoutShareRatio(g, member) {
+      const baseRoundAmount = getRoundBaseInstallment(g);
+      if (baseRoundAmount <= 0) return 0;
+      const memberPay = getMemberPayAmount(g, member);
+      return Math.min(1, Math.max(0, memberPay / baseRoundAmount));
     }
 
     function getRoundPotAmount(g, roundNum) {
@@ -1280,8 +1294,7 @@
       const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
       const deductRecipientShare = Boolean(!recipientNoPay && state.userSettings?.deductRecipientShare);
 
-      const roundTotalPay = getRoundTotalPay(g, roundNum);
-      const baseRoundAmount = roundTotalPay > 0 ? roundTotalPay : Number(g.amountPerPeriod || 0);
+      const baseRoundAmount = getRoundBaseInstallment(g);
       const fullPot = baseRoundAmount * totalPlaces;
 
       if (!deductRecipientShare) {
@@ -1301,6 +1314,11 @@
       const pot = getRoundPotAmount(g, roundNum);
       const ratio = getMemberPayoutShareRatio(g, member);
       return pot * ratio;
+    }
+
+    function formatRatioPercent(ratio) {
+      const pct = ratio * 100;
+      return Number.isInteger(pct) ? `${pct}%` : `${Number(pct.toFixed(1))}%`;
     }
 
     function getPaymentRecord(g, periodNum, memberId) {
@@ -1347,6 +1365,25 @@
       deductInput.disabled = recipientNoPay;
       deductInput.checked = deductRecipientShare;
       deductRow.classList.toggle("disabled-setting", recipientNoPay);
+    }
+
+    function updateAddMemberQuotaUI() {
+      const g = getActiveGam3ia();
+      if (!g) return;
+      const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
+      const baseRoundAmount = getRoundBaseInstallment(g);
+      const roundInput = document.getElementById("payoutRoundInput");
+      const shareInput = document.getElementById("memberShareAmountInput");
+
+      let roundNum = Math.max(1, Math.min(totalPlaces, Number(roundInput.value) || 1));
+      const used = getRoundTotalPay(g, roundNum);
+      const remaining = Math.max(0, baseRoundAmount - used);
+      const entered = Math.max(0, Number(shareInput.value) || 0);
+      const ratio = baseRoundAmount > 0 ? Math.min(1, entered / baseRoundAmount) : 0;
+
+      shareInput.max = String(remaining);
+      document.getElementById("placesQuotaText").textContent =
+        `قيمة قسط الدور: ${formatMoney(baseRoundAmount)} • المتاح في دور ${roundNum}: ${formatMoney(remaining)} • نسبة هذا القسط: ${formatRatioPercent(ratio)}`;
     }
 
     function openSwapModal(sourceId) {
@@ -1398,9 +1435,21 @@
       const m2 = g.members.find(m => m.id === targetId);
       if (!m1 || !m2) return;
 
-      const tempRound = Number(m1.payoutRound);
-      m1.payoutRound = Number(m2.payoutRound);
-      m2.payoutRound = tempRound;
+      const r1 = Number(m1.payoutRound);
+      const r2 = Number(m2.payoutRound);
+      if (r1 === r2) return;
+
+      const baseAmount = getRoundBaseInstallment(g);
+      const r1NewSum = getRoundTotalPay(g, r1) - getMemberPayAmount(g, m1) + getMemberPayAmount(g, m2);
+      const r2NewSum = getRoundTotalPay(g, r2) - getMemberPayAmount(g, m2) + getMemberPayAmount(g, m1);
+
+      if (r1NewSum > baseAmount + EPSILON || r2NewSum > baseAmount + EPSILON) {
+        showNoticeModal("تجاوز 100% من قيمة الدور", "لا يمكن التبديل لأن مجموع أقساط أحد الدورين سيتجاوز قيمة قسط الدور.");
+        return;
+      }
+
+      m1.payoutRound = r2;
+      m2.payoutRound = r1;
 
       saveState();
       render();
@@ -1413,15 +1462,22 @@
       const idx = ordered.findIndex(m => m.id === sourceId);
       if (idx === -1) return;
 
-      const [moved] = ordered.splice(idx, 1);
-      const clampedPos = Math.max(0, Math.min(ordered.length, Number(newRound) - 1));
-      ordered.splice(clampedPos, 0, moved);
-
-      ordered.forEach((m, i) => {
+      const clone = ordered.map(m => ({ ...m }));
+      const [moved] = clone.splice(idx, 1);
+      const clampedPos = Math.max(0, Math.min(clone.length, Number(newRound) - 1));
+      clone.splice(clampedPos, 0, moved);
+      clone.forEach((m, i) => {
         m.payoutRound = i + 1;
       });
-      g.members = ordered;
 
+      const baseAmount = getRoundBaseInstallment(g);
+      const exceeded = clone.some(m => getMemberPayAmount(g, m) > baseAmount + EPSILON);
+      if (exceeded) {
+        showNoticeModal("تجاوز 100% من قيمة الدور", "لا يمكن إتمام النقل لأن قسط أحد الأعضاء يتجاوز قيمة قسط الدور.");
+        return;
+      }
+
+      g.members = clone;
       saveState();
       render();
     }
@@ -1583,7 +1639,12 @@
       const rd = settingsDraftRounds.find(r => Number(r.round) === Number(roundNum));
       if (!rd) return;
       const sumPay = rd.shares.reduce((s, sh) => s + (Number(sh.payAmount) || 0), 0);
-      rd.shares.push({ id: crypto.randomUUID(), name: "", payAmount: Math.max(0, amt - sumPay) });
+      const remaining = Math.max(0, amt - sumPay);
+      if (remaining <= EPSILON) {
+        showNoticeModal("اكتمل الدور 100%", `مجموع أقساط دور ${roundNum} وصل إلى 100% (${formatMoney(amt)}) بالفعل.`);
+        return;
+      }
+      rd.shares.push({ id: crypto.randomUUID(), name: "", payAmount: remaining });
       renderSettingsRounds();
     };
 
@@ -1601,10 +1662,16 @@
     };
 
     window.__updateSettingSharePay = (roundNum, shareId, val) => {
+      const amt = Math.max(1, Number(document.getElementById("amountInput").value) || 1000);
       const rd = settingsDraftRounds.find(r => Number(r.round) === Number(roundNum));
       const sh = rd?.shares.find(s => s.id === shareId);
       if (sh) {
-        sh.payAmount = Math.max(0, Number(val) || 0);
+        const otherSum = rd.shares
+          .filter(s => s.id !== shareId)
+          .reduce((s, item) => s + (Number(item.payAmount) || 0), 0);
+        const maxAllowed = Math.max(0, amt - otherSum);
+        const parsed = Math.max(0, Number(val) || 0);
+        sh.payAmount = Math.min(parsed, maxAllowed);
         renderSettingsRounds();
       }
     };
@@ -1617,15 +1684,17 @@
         const shares = rd.shares || [];
         const sumPay = shares.reduce((s, sh) => s + (Number(sh.payAmount) || 0), 0);
         const diff = amt - sumPay;
-        const statusBadge = Math.abs(diff) < 0.01
-          ? '<span class="badge ok">متوازن</span>'
+        const totalPct = amt > 0 ? Math.min(100, (sumPay / amt) * 100) : 0;
+        const canAddMore = diff > EPSILON;
+        const statusBadge = Math.abs(diff) <= EPSILON
+          ? '<span class="badge ok">مكتمل 100%</span>'
           : diff > 0
-            ? `<span class="badge warn">متبقي ${formatMoney(diff)}</span>`
+            ? `<span class="badge warn">متبقي ${formatMoney(diff)} (${formatRatioPercent(1 - sumPay / amt)})</span>`
             : `<span class="badge danger">زيادة ${formatMoney(Math.abs(diff))}</span>`;
 
         const sharesHtml = shares.map(sh => {
           const payVal = Math.max(0, Number(sh.payAmount) || 0);
-          const ratioPct = sumPay > 0 ? ((payVal / sumPay) * 100).toFixed(1) : (100 / Math.max(1, shares.length)).toFixed(1);
+          const ratio = amt > 0 ? Math.min(1, payVal / amt) : 0;
           return `
             <div class="round-share-row">
               <div>
@@ -1633,8 +1702,8 @@
                 <input type="text" value="${escapeHtml(sh.name || "")}" placeholder="اسم المشارك" oninput="window.__updateSettingShareName(${rd.round}, '${sh.id}', this.value)" />
               </div>
               <div>
-                <label style="margin-bottom: 2px;">قسط الدفع (نسبة الاستلام ${ratioPct}%)</label>
-                <input type="number" min="0" step="any" value="${payVal}" oninput="window.__updateSettingSharePay(${rd.round}, '${sh.id}', this.value)" />
+                <label style="margin-bottom: 2px;">قسط الدفع (${formatRatioPercent(ratio)} من قسط الدور)</label>
+                <input type="number" min="0" max="${amt}" step="any" value="${payVal}" onchange="window.__updateSettingSharePay(${rd.round}, '${sh.id}', this.value)" />
               </div>
               <button type="button" class="sm danger" ${shares.length <= 1 ? "disabled" : ""} onclick="window.__removeSettingShare(${rd.round}, '${sh.id}')" title="حذف مشارك من الدور">✕</button>
             </div>
@@ -1646,11 +1715,11 @@
             <div class="round-config-header">
               <div>
                 <strong>دور ${rd.round}</strong>
-                <span class="sub"> • إجمالي الدور: ${formatMoney(amt)}</span>
+                <span class="sub"> • قسط الدور: ${formatMoney(amt)} (${formatRatioPercent(totalPct / 100)})</span>
               </div>
               <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                 ${statusBadge}
-                <button type="button" class="sm" onclick="window.__addSettingShare(${rd.round})">+ شخص في الدور</button>
+                <button type="button" class="sm" ${!canAddMore ? "disabled" : ""} onclick="window.__addSettingShare(${rd.round})">+ شخص في الدور</button>
               </div>
             </div>
             ${sharesHtml}
@@ -1781,7 +1850,7 @@
       ).join("");
 
       document.getElementById("gam3iaSummary").textContent =
-        `${unitLabel(g.periodUnit)} • الأدوار: ${totalPlaces} • المشاركون: ${g.members.length} • قيمة الدور: ${formatMoney(g.amountPerPeriod)} • قبض الدور ${g.activePeriod}: ${formatMoney(potAmount)}${deductRecipientShare ? " (مخصوم حصة المستلم)" : ""}`;
+        `${unitLabel(g.periodUnit)} • الأدوار: ${totalPlaces} • المشاركون: ${g.members.length} • قسط الدور: ${formatMoney(g.amountPerPeriod)} • قبض الدور ${g.activePeriod}: ${formatMoney(potAmount)}${deductRecipientShare ? " (مخصوم حصة المستلم)" : ""}`;
 
       openAddMemberBtn.textContent = `👤 إضافة عضو`;
 
@@ -1796,19 +1865,22 @@
       if (sorted.length === 0) {
         settingsMembersList.innerHTML = `<div class="muted" style="margin-top: 8px; font-size: 0.85rem;">لا يوجد أعضاء في هذه الجمعية.</div>`;
       } else {
-        settingsMembersList.innerHTML = sorted.map(m => `
-          <div class="member-manage-item">
-            <div style="min-width: 0;">
-              <strong>${escapeHtml(m.name)}</strong>
-              <div class="meta-line">دور ${m.payoutRound} • قسط ${formatMoney(getMemberPayAmount(g, m))} • استلام ${formatMoney(getMemberReceiveAmount(g, m))}</div>
+        settingsMembersList.innerHTML = sorted.map(m => {
+          const sharePctText = formatRatioPercent(getMemberPayoutShareRatio(g, m));
+          return `
+            <div class="member-manage-item">
+              <div style="min-width: 0;">
+                <strong>${escapeHtml(m.name)}</strong>
+                <div class="meta-line">دور ${m.payoutRound} • قسط ${formatMoney(getMemberPayAmount(g, m))} (${sharePctText}) • استلام ${formatMoney(getMemberReceiveAmount(g, m))}</div>
+              </div>
+              <div class="member-manage-actions">
+                <button type="button" class="sm" ${sorted.length < 2 ? "disabled" : ""} onclick="window.__openSwap('${m.id}')">تبديل</button>
+                <button type="button" class="sm" onclick="window.__openShift('${m.id}')">نقل</button>
+                <button type="button" class="sm danger" onclick="window.__removeMember('${m.id}')">حذف</button>
+              </div>
             </div>
-            <div class="member-manage-actions">
-              <button type="button" class="sm" ${sorted.length < 2 ? "disabled" : ""} onclick="window.__openSwap('${m.id}')">تبديل</button>
-              <button type="button" class="sm" onclick="window.__openShift('${m.id}')">نقل</button>
-              <button type="button" class="sm danger" onclick="window.__removeMember('${m.id}')">حذف</button>
-            </div>
-          </div>
-        `).join("");
+          `;
+        }).join("");
       }
 
       const savedSelect = document.getElementById("savedPersonSelect");
@@ -1848,7 +1920,7 @@
         `${g.title} — فترة ${g.activePeriod} • ${activeDateText}${recipients.length > 0 ? ` • دور ${recipientNames}` : ""}`;
       document.getElementById("periodDetails").textContent =
         recipients.length > 0
-          ? `توزيع الاستلام: ${recipients.map(r => `${r.name} (${formatMoney(getMemberReceiveAmount(g, r))})`).join(" • ")}`
+          ? `توزيع الاستلام: ${recipients.map(r => `${r.name} (${formatMoney(getMemberReceiveAmount(g, r))} • ${formatRatioPercent(getMemberPayoutShareRatio(g, r))})`).join(" • ")}`
           : "لم يتم تعيين مستلم لهذا الدور بعد";
 
       if (showSummaryCol) {
@@ -1888,7 +1960,7 @@
         const paidSummary = getPaidPeriodsSummary(g, member.id, totalPlaces);
         const memberPayAmt = getMemberPayAmount(g, member);
         const memberRecvAmt = getMemberReceiveAmount(g, member);
-        const sharePct = (getMemberPayoutShareRatio(g, member) * 100).toFixed(0);
+        const sharePct = formatRatioPercent(getMemberPayoutShareRatio(g, member));
 
         return `
           <div class="member-card ${isRecipient ? "recipient-card" : ""}">
@@ -1896,7 +1968,7 @@
               <div style="min-width: 0;">
                 <strong>${escapeHtml(member.name)}</strong>
                 <div class="meta-line">دور ${member.payoutRound} • ${getPeriodDateText(g.startDate, member.payoutRound, g.periodUnit)}</div>
-                <div class="meta-line">قسط الدفع: ${formatMoney(memberPayAmt)} • نصيب الاستلام: ${formatMoney(memberRecvAmt)} (${sharePct}%)</div>
+                <div class="meta-line">قسط الدفع: ${formatMoney(memberPayAmt)} • نصيب الاستلام: ${formatMoney(memberRecvAmt)} (${sharePct})</div>
               </div>
               <div class="member-card-badges">
                 ${isRecipient ? '<span class="badge payout">يستلم</span>' : ""}
@@ -1946,7 +2018,7 @@
         const paidSummary = getPaidPeriodsSummary(g, member.id, totalPlaces);
         const memberPayAmt = getMemberPayAmount(g, member);
         const memberRecvAmt = getMemberReceiveAmount(g, member);
-        const sharePct = (getMemberPayoutShareRatio(g, member) * 100).toFixed(0);
+        const sharePct = formatRatioPercent(getMemberPayoutShareRatio(g, member));
 
         return `
           <tr class="${isRecipient ? "recipient-row" : ""}">
@@ -1957,7 +2029,7 @@
             </td>
             <td>
               <strong>${escapeHtml(member.name)}</strong>
-              <div class="meta-line">قسط: ${formatMoney(memberPayAmt)} • استلام: ${formatMoney(memberRecvAmt)} (${sharePct}%)</div>
+              <div class="meta-line">قسط: ${formatMoney(memberPayAmt)} • استلام: ${formatMoney(memberRecvAmt)} (${sharePct})</div>
             </td>
             ${showSummaryCol ? `
               <td>
@@ -2102,12 +2174,25 @@
       const roundInput = document.getElementById("payoutRoundInput");
       roundInput.max = String(totalPlaces);
       roundInput.value = String(g.activePeriod || 1);
-      document.getElementById("memberShareAmountInput").value = String(Number(g.amountPerPeriod) || 1000);
-      document.getElementById("placesQuotaText").textContent =
-        `يمكن إضافة أكثر من شخص لنفس الدور وتحديد قسط الدفع لكل شخص (إجمالي الدور: ${formatMoney(g.amountPerPeriod)}).`;
+
+      const remaining = getRoundRemainingCapacity(g, g.activePeriod || 1);
+      document.getElementById("memberShareAmountInput").value = String(remaining);
+      updateAddMemberQuotaUI();
       openModal("addMemberModal");
       setTimeout(() => document.getElementById("memberNameInput").focus(), 50);
     });
+
+    document.getElementById("payoutRoundInput").addEventListener("input", () => {
+      const g = getActiveGam3ia();
+      if (!g) return;
+      const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
+      const roundNum = Math.max(1, Math.min(totalPlaces, Number(document.getElementById("payoutRoundInput").value) || 1));
+      const remaining = getRoundRemainingCapacity(g, roundNum);
+      document.getElementById("memberShareAmountInput").value = String(remaining);
+      updateAddMemberQuotaUI();
+    });
+
+    document.getElementById("memberShareAmountInput").addEventListener("input", updateAddMemberQuotaUI);
 
     document.getElementById("openGeneralSettingsBtn").addEventListener("click", () => {
       syncGeneralSettingsUI();
@@ -2205,12 +2290,30 @@
       e.preventDefault();
       const g = getActiveGam3ia();
       if (!g) return;
+      const nextAmount = Math.max(1, Number(document.getElementById("amountInput").value));
+      const nextPlaces = Math.max(1, Math.min(60, Number(document.getElementById("totalPlacesInput").value)));
+
+      syncSettingsDraftCount(nextPlaces, nextAmount);
+      const invalidRound = settingsDraftRounds.find(rd => {
+        const activeSharesSum = rd.shares
+          .filter(sh => (sh.name || "").trim().length > 0)
+          .reduce((s, sh) => s + (Number(sh.payAmount) || 0), 0);
+        return activeSharesSum > nextAmount + EPSILON;
+      });
+
+      if (invalidRound) {
+        showNoticeModal(
+          "تجاوز 100% من قسط الدور",
+          `مجموع أقساط دور ${invalidRound.round} يتجاوز قيمة قسط الدور (${formatMoney(nextAmount)}). عدّل الحصص أولاً.`
+        );
+        return;
+      }
+
       g.title = document.getElementById("titleInput").value.trim() || "جمعية جديدة";
-      g.amountPerPeriod = Math.max(1, Number(document.getElementById("amountInput").value));
-      g.totalPlaces = Math.max(1, Math.min(60, Number(document.getElementById("totalPlacesInput").value)));
+      g.amountPerPeriod = nextAmount;
+      g.totalPlaces = nextPlaces;
       g.periodUnit = document.getElementById("periodUnitInput").value;
       g.startDate = document.getElementById("startDateInput").value;
-      syncSettingsDraftCount(g.totalPlaces, g.amountPerPeriod);
       applySettingsDraftToActiveGam3ia(g);
       saveState();
       closeModal("gam3iaSettingsModal");
@@ -2238,6 +2341,25 @@
       if (payoutRound > totalPlaces) payoutRound = totalPlaces;
       const payAmount = Math.max(0, Number(shareInput.value) || 0);
       if (!name) return;
+
+      const baseRoundAmount = getRoundBaseInstallment(g);
+      const remaining = getRoundRemainingCapacity(g, payoutRound);
+
+      if (remaining <= EPSILON) {
+        showNoticeModal(
+          "الدور مكتمل 100%",
+          `دور ${payoutRound} مكتمل بالكامل (${formatMoney(baseRoundAmount)}). اختر دوراً آخر أو عدّل الحصص من إعدادات الجمعية.`
+        );
+        return;
+      }
+
+      if (payAmount > remaining + EPSILON) {
+        showNoticeModal(
+          "تجاوز قسط الدور",
+          `الحد الأقصى المتاح في دور ${payoutRound} هو ${formatMoney(remaining)} حتى لا يتجاوز مجموع الدور 100% (${formatMoney(baseRoundAmount)}).`
+        );
+        return;
+      }
 
       if (!state.savedPeople.includes(name)) {
         state.savedPeople.push(name);
