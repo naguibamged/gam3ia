@@ -184,9 +184,27 @@
 
     .toolbar-actions {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
       margin-top: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .toolbar-actions {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+      .toolbar-actions > button:last-child {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .people-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
     }
 
     .stats {
@@ -211,7 +229,7 @@
         gap: 10px;
       }
       .toolbar-actions {
-        grid-template-columns: repeat(2, minmax(180px, 250px));
+        grid-template-columns: repeat(3, minmax(160px, 220px));
       }
     }
 
@@ -743,6 +761,7 @@
         <div class="toolbar-actions">
           <button type="button" class="primary" id="openAddMemberBtn">👤 إضافة عضو</button>
           <button type="button" id="openGam3iaSettingsBtn">🛠️ إعدادات الجمعية</button>
+          <button type="button" id="exportGam3iaExcelBtn">📊 تصدير Excel</button>
         </div>
 
         <div class="sub" id="gam3iaSummary" style="margin-top: 8px;"></div>
@@ -759,7 +778,7 @@
             <div class="sub" id="periodDetails"></div>
           </div>
           <div style="width: 100%;">
-            <label for="periodSelect">الفترة الحالية</label>
+            <label for="periodSelect">الفترة الحالية (الدور)</label>
             <select id="periodSelect"></select>
           </div>
         </div>
@@ -777,7 +796,10 @@
 
     <div id="peopleTabView" style="display: none;">
       <section class="card">
-        <h2>👥 إدارة الأشخاص</h2>
+        <div class="people-header-row">
+          <h2 style="margin: 0;">👥 إدارة الأشخاص</h2>
+          <button type="button" class="sm" id="exportPeopleExcelBtn">📊 تصدير Excel</button>
+        </div>
         <div class="sub">أضف أسماء الأشخاص الذين تشارك معهم أو تعدّل أو تحذف الأسماء المحفوظة. بياناتك تُحفظ تلقائياً على جهازك.</div>
 
         <form id="addPersonTabForm" style="margin-top: 12px;">
@@ -1070,15 +1092,95 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "gam3ia_periods_ar_v18";
+    const STORAGE_KEY = "gam3ia_periods_ar_v19";
+    const LEGACY_KEYS = ["gam3ia_periods_ar_v18", "gam3ia_periods_ar_v17"];
     const THEME_KEY = "gam3ia_theme_v1";
     const EPSILON = 0.001;
 
     let pendingConfirmAction = null;
     let activeSwapSourceId = null;
     let activeShiftSourceId = null;
-    let activeEditPersonIndex = null;
+    let activeEditPersonId = null;
     let activeTab = "gam3iat";
+
+    function normalizeNameKey(name) {
+      return String(name || "").trim().replace(/\s+/g, " ").toLowerCase();
+    }
+
+    function createPersonRecord(name, id = null) {
+      return {
+        id: id || crypto.randomUUID(),
+        name: String(name || "").trim()
+      };
+    }
+
+    function ensurePeopleAndMemberIds(parsedState) {
+      const peopleMapById = new Map();
+      const peopleMapByName = new Map();
+      const savedPeople = [];
+
+      const rawPeople = Array.isArray(parsedState.savedPeople) ? parsedState.savedPeople : [];
+      rawPeople.forEach(item => {
+        if (typeof item === "string") {
+          const clean = item.trim();
+          if (!clean) return;
+          const key = normalizeNameKey(clean);
+          if (peopleMapByName.has(key)) return;
+          const rec = createPersonRecord(clean);
+          peopleMapById.set(rec.id, rec);
+          peopleMapByName.set(key, rec);
+          savedPeople.push(rec);
+        } else if (item && typeof item === "object") {
+          const clean = String(item.name || "").trim();
+          if (!clean) return;
+          const key = normalizeNameKey(clean);
+          const id = item.id || crypto.randomUUID();
+          if (peopleMapByName.has(key)) return;
+          const rec = createPersonRecord(clean, id);
+          peopleMapById.set(rec.id, rec);
+          peopleMapByName.set(key, rec);
+          savedPeople.push(rec);
+        }
+      });
+
+      const gam3iat = Array.isArray(parsedState.gam3iat) ? parsedState.gam3iat : [];
+      gam3iat.forEach(g => {
+        if (!Array.isArray(g.members)) g.members = [];
+        g.members.forEach(m => {
+          const cleanName = String(m.name || "").trim();
+          const key = normalizeNameKey(cleanName);
+          let person = (m.personId && peopleMapById.get(m.personId)) || (key && peopleMapByName.get(key));
+          if (!person && cleanName) {
+            person = createPersonRecord(cleanName, m.personId || null);
+            peopleMapById.set(person.id, person);
+            peopleMapByName.set(key, person);
+            savedPeople.push(person);
+          }
+          if (person) {
+            m.personId = person.id;
+            m.name = person.name;
+          }
+          if (!m.id) m.id = crypto.randomUUID();
+        });
+      });
+
+      return savedPeople;
+    }
+
+    function findOrCreatePerson(name) {
+      const clean = String(name || "").trim();
+      if (!clean) return null;
+      const key = normalizeNameKey(clean);
+      const existing = state.savedPeople.find(p => normalizeNameKey(p.name) === key);
+      if (existing) return existing;
+      const created = createPersonRecord(clean);
+      state.savedPeople.push(created);
+      return created;
+    }
+
+    function getPersonKeyForMember(member) {
+      return member.personId || normalizeNameKey(member.name) || member.id;
+    }
 
     function showConfirmModal(title, message, onConfirm) {
       document.getElementById("confirmModalTitle").textContent = title;
@@ -1135,7 +1237,16 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("gam3ia_periods_ar_v17");
+        let raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          for (const key of LEGACY_KEYS) {
+            const legacyRaw = localStorage.getItem(key);
+            if (legacyRaw) {
+              raw = legacyRaw;
+              break;
+            }
+          }
+        }
         if (!raw) {
           const initial = defaultState();
           localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
@@ -1143,12 +1254,17 @@
         }
         const parsed = JSON.parse(raw);
         const gam3iat = Array.isArray(parsed.gam3iat) ? parsed.gam3iat : [];
-        const savedPeople = Array.isArray(parsed.savedPeople) ? parsed.savedPeople : [];
         const userSettings = normalizeUserSettings(parsed.userSettings);
-        const activeGam3iaId = gam3iat.some(g => g.id === parsed.activeGam3iaId)
+        const normalized = {
+          activeGam3iaId: null,
+          userSettings,
+          savedPeople: [],
+          gam3iat
+        };
+        normalized.savedPeople = ensurePeopleAndMemberIds({ savedPeople: parsed.savedPeople, gam3iat });
+        normalized.activeGam3iaId = gam3iat.some(g => g.id === parsed.activeGam3iaId)
           ? parsed.activeGam3iaId
           : (gam3iat[0]?.id || null);
-        const normalized = { activeGam3iaId, userSettings, savedPeople, gam3iat };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
         return normalized;
       } catch {
@@ -1173,7 +1289,7 @@
       if (id === "confirmModal") pendingConfirmAction = null;
       if (id === "swapMemberModal") activeSwapSourceId = null;
       if (id === "shiftMemberModal") activeShiftSourceId = null;
-      if (id === "editPersonModal") activeEditPersonIndex = null;
+      if (id === "editPersonModal") activeEditPersonId = null;
     }
 
     function applyTheme(theme) {
@@ -1337,12 +1453,138 @@
       return null;
     }
 
-    function getPaidPeriodsSummary(g, memberId, totalPlaces) {
-      const tokens = [];
-      for (let p = 1; p <= totalPlaces; p++) {
-        tokens.push(getPaymentRecord(g, p, memberId) ? String(p) : "-");
+    function getAggregatedMembersForPeriod(g, periodNum) {
+      const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
+      const deductRecipientShare = Boolean(!recipientNoPay && state.userSettings?.deductRecipientShare);
+      const groups = new Map();
+
+      const sorted = getSortedMembers(g);
+      sorted.forEach(m => {
+        const key = getPersonKeyForMember(m);
+        if (!groups.has(key)) {
+          groups.set(key, {
+            key,
+            personId: m.personId || null,
+            name: m.name,
+            entries: [],
+            payoutRounds: [],
+            totalPayPerPeriod: 0,
+            totalReceiveAcrossGam3ia: 0,
+            periodReceiveAmount: 0,
+            isRecipientInPeriod: false
+          });
+        }
+        const grp = groups.get(key);
+        const payAmt = getMemberPayAmount(g, m);
+        const recvAmt = getMemberReceiveAmount(g, m);
+        const isRecInThisPeriod = Number(m.payoutRound) === Number(periodNum);
+        const hideThisEntryPay = isRecInThisPeriod && (recipientNoPay || deductRecipientShare);
+
+        grp.entries.push({
+          member: m,
+          payAmt,
+          recvAmt,
+          isRecInThisPeriod,
+          hideThisEntryPay
+        });
+        grp.payoutRounds.push(Number(m.payoutRound));
+        if (!hideThisEntryPay) {
+          grp.totalPayPerPeriod += payAmt;
+        }
+        grp.totalReceiveAcrossGam3ia += recvAmt;
+        if (isRecInThisPeriod) {
+          grp.isRecipientInPeriod = true;
+          grp.periodReceiveAmount += recvAmt;
+        }
+      });
+
+      return [...groups.values()].map(grp => {
+        grp.payoutRounds = [...new Set(grp.payoutRounds)].sort((a, b) => a - b);
+
+        const payableEntries = grp.entries.filter(e => !e.hideThisEntryPay);
+        const paidEntries = payableEntries.filter(e => Boolean(getPaymentRecord(g, periodNum, e.member.id)));
+        const isAllPaid = payableEntries.length > 0 && paidEntries.length === payableEntries.length;
+        const latestPaidAt = paidEntries
+          .map(e => getPaymentRecord(g, periodNum, e.member.id)?.paidAt)
+          .filter(Boolean)
+          .sort()
+          .pop() || null;
+
+        const recipientEntries = grp.entries.filter(e => e.isRecInThisPeriod);
+        const receivedEntries = recipientEntries.filter(e => Boolean(getReceiptRecord(g, periodNum, e.member.id)));
+        const hasReceived = recipientEntries.length > 0 && receivedEntries.length === recipientEntries.length;
+        const latestReceivedAt = receivedEntries
+          .map(e => getReceiptRecord(g, periodNum, e.member.id)?.receivedAt)
+          .filter(Boolean)
+          .sort()
+          .pop() || null;
+
+        const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
+        const tokens = [];
+        for (let p = 1; p <= totalPlaces; p++) {
+          const pPayable = grp.entries.filter(e => {
+            const hideInP = Number(e.member.payoutRound) === p && (recipientNoPay || deductRecipientShare);
+            return !hideInP;
+          });
+          const pPaid = pPayable.filter(e => Boolean(getPaymentRecord(g, p, e.member.id)));
+          tokens.push(pPayable.length > 0 && pPaid.length === pPayable.length ? String(p) : "-");
+        }
+
+        return {
+          ...grp,
+          payableEntries,
+          recipientEntries,
+          isAllPaid,
+          latestPaidAt,
+          hasReceived,
+          latestReceivedAt,
+          paidSummary: tokens.join(" ")
+        };
+      });
+    }
+
+    function toggleAggregatedPayment(g, aggRow) {
+      const p = g.activePeriod;
+      if (!g.payments[p]) g.payments[p] = {};
+      if (aggRow.isAllPaid) {
+        aggRow.payableEntries.forEach(e => {
+          delete g.payments[p][e.member.id];
+        });
+      } else {
+        const nowIso = new Date().toISOString();
+        aggRow.payableEntries.forEach(e => {
+          g.payments[p][e.member.id] = { paidAt: nowIso };
+        });
       }
-      return tokens.join(" ");
+      saveState();
+      render();
+    }
+
+    function toggleAggregatedReceipt(g, aggRow) {
+      const p = g.activePeriod;
+      const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
+      if (!g.receipts[p]) g.receipts[p] = { byMember: {} };
+      if (!g.receipts[p].byMember) g.receipts[p].byMember = {};
+      if (!g.payments[p]) g.payments[p] = {};
+
+      if (aggRow.hasReceived) {
+        aggRow.recipientEntries.forEach(e => {
+          delete g.receipts[p].byMember[e.member.id];
+          if (recipientNoPay && g.payments[p][e.member.id]) {
+            delete g.payments[p][e.member.id];
+          }
+        });
+      } else {
+        const nowIso = new Date().toISOString();
+        aggRow.recipientEntries.forEach(e => {
+          g.receipts[p].byMember[e.member.id] = { receivedAt: nowIso };
+          if (recipientNoPay) {
+            g.payments[p][e.member.id] = { paidAt: nowIso };
+          }
+        });
+      }
+      saveState();
+      render();
     }
 
     function getSortedMembers(g) {
@@ -1375,7 +1617,7 @@
       const roundInput = document.getElementById("payoutRoundInput");
       const shareInput = document.getElementById("memberShareAmountInput");
 
-      let roundNum = Math.max(1, Math.min(totalPlaces, Number(roundInput.value) || 1));
+      const roundNum = Math.max(1, Math.min(totalPlaces, Number(roundInput.value) || 1));
       const used = getRoundTotalPay(g, roundNum);
       const remaining = Math.max(0, baseRoundAmount - used);
       const entered = Math.max(0, Number(shareInput.value) || 0);
@@ -1482,46 +1724,6 @@
       render();
     }
 
-    function togglePayment(memberId) {
-      const g = getActiveGam3ia();
-      if (!g) return;
-      const p = g.activePeriod;
-      if (!g.payments[p]) g.payments[p] = {};
-      if (g.payments[p][memberId]) {
-        delete g.payments[p][memberId];
-      } else {
-        g.payments[p][memberId] = { paidAt: new Date().toISOString() };
-      }
-      saveState();
-      render();
-    }
-
-    function toggleReceipt(memberId) {
-      const g = getActiveGam3ia();
-      if (!g) return;
-      const p = g.activePeriod;
-      const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
-      if (!g.receipts[p]) g.receipts[p] = { byMember: {} };
-      if (!g.receipts[p].byMember) g.receipts[p].byMember = {};
-      if (!g.payments[p]) g.payments[p] = {};
-
-      const existing = getReceiptRecord(g, p, memberId);
-      if (existing) {
-        delete g.receipts[p].byMember[memberId];
-        if (recipientNoPay && g.payments[p][memberId]) {
-          delete g.payments[p][memberId];
-        }
-      } else {
-        const nowIso = new Date().toISOString();
-        g.receipts[p].byMember[memberId] = { receivedAt: nowIso };
-        if (recipientNoPay) {
-          g.payments[p][memberId] = { paidAt: nowIso };
-        }
-      }
-      saveState();
-      render();
-    }
-
     function requestRemoveMember(memberId) {
       const g = getActiveGam3ia();
       if (!g) return;
@@ -1529,7 +1731,7 @@
       if (!target) return;
       showConfirmModal(
         "تأكيد حذف عضو",
-        `هل تريد حذف العضو "${target.name}" من الجمعية؟ سيتم حذف سجلاته المرتبطة.`,
+        `هل تريد حذف حصة "${target.name}" (دور ${target.payoutRound}) من الجمعية؟`,
         () => {
           g.members = g.members.filter(m => m.id !== memberId);
           Object.keys(g.payments).forEach(p => {
@@ -1564,6 +1766,7 @@
             round: r,
             shares: rMembers.map(m => ({
               id: m.id,
+              personId: m.personId || null,
               name: m.name,
               payAmount: getMemberPayAmount(g, m)
             }))
@@ -1571,7 +1774,7 @@
         } else {
           list.push({
             round: r,
-            shares: [{ id: crypto.randomUUID(), name: "", payAmount: amt }]
+            shares: [{ id: crypto.randomUUID(), personId: null, name: "", payAmount: amt }]
           });
         }
       }
@@ -1585,7 +1788,7 @@
         const nextR = settingsDraftRounds.length + 1;
         settingsDraftRounds.push({
           round: nextR,
-          shares: [{ id: crypto.randomUUID(), name: "", payAmount: roundAmt }]
+          shares: [{ id: crypto.randomUUID(), personId: null, name: "", payAmount: roundAmt }]
         });
       }
       if (settingsDraftRounds.length > count) {
@@ -1603,13 +1806,12 @@
         rd.shares.forEach(sh => {
           const cleanName = (sh.name || "").trim();
           if (!cleanName) return;
-          if (!state.savedPeople.includes(cleanName)) {
-            state.savedPeople.push(cleanName);
-          }
+          const person = findOrCreatePerson(cleanName);
           const existing = oldMembersById.get(sh.id);
           nextMembers.push({
             id: existing ? existing.id : crypto.randomUUID(),
-            name: cleanName,
+            personId: person ? person.id : (existing?.personId || null),
+            name: person ? person.name : cleanName,
             payoutRound: Number(rd.round),
             payAmount: Math.max(0, Number(sh.payAmount) || 0)
           });
@@ -1644,7 +1846,7 @@
         showNoticeModal("اكتمل الدور 100%", `مجموع أقساط دور ${roundNum} وصل إلى 100% (${formatMoney(amt)}) بالفعل.`);
         return;
       }
-      rd.shares.push({ id: crypto.randomUUID(), name: "", payAmount: remaining });
+      rd.shares.push({ id: crypto.randomUUID(), personId: null, name: "", payAmount: remaining });
       renderSettingsRounds();
     };
 
@@ -1658,7 +1860,10 @@
     window.__updateSettingShareName = (roundNum, shareId, val) => {
       const rd = settingsDraftRounds.find(r => Number(r.round) === Number(roundNum));
       const sh = rd?.shares.find(s => s.id === shareId);
-      if (sh) sh.name = val;
+      if (sh) {
+        sh.name = val;
+        sh.personId = null;
+      }
     };
 
     window.__updateSettingSharePay = (roundNum, shareId, val) => {
@@ -1728,22 +1933,23 @@
       }).join("");
     }
 
-    function openEditPersonModal(index) {
-      if (index < 0 || index >= state.savedPeople.length) return;
-      activeEditPersonIndex = index;
-      document.getElementById("editPersonInput").value = state.savedPeople[index];
+    function openEditPersonModal(personId) {
+      const person = state.savedPeople.find(p => p.id === personId);
+      if (!person) return;
+      activeEditPersonId = personId;
+      document.getElementById("editPersonInput").value = person.name;
       openModal("editPersonModal");
       setTimeout(() => document.getElementById("editPersonInput").focus(), 50);
     }
 
-    function deleteSavedPerson(index) {
-      if (index < 0 || index >= state.savedPeople.length) return;
-      const targetName = state.savedPeople[index];
+    function deleteSavedPerson(personId) {
+      const person = state.savedPeople.find(p => p.id === personId);
+      if (!person) return;
       showConfirmModal(
         "حذف شخص",
-        `هل تريد حذف "${targetName}" من قائمة الأشخاص المحفوظين؟`,
+        `هل تريد حذف "${person.name}" من قائمة الأشخاص المحفوظين؟`,
         () => {
-          state.savedPeople.splice(index, 1);
+          state.savedPeople = state.savedPeople.filter(p => p.id !== personId);
           saveState();
           render();
         }
@@ -1755,22 +1961,332 @@
 
     function renderPeopleTab() {
       const container = document.getElementById("peopleTabList");
+      const exportBtn = document.getElementById("exportPeopleExcelBtn");
+      exportBtn.disabled = !Array.isArray(state.savedPeople) || state.savedPeople.length === 0;
+
       if (!Array.isArray(state.savedPeople) || state.savedPeople.length === 0) {
         container.innerHTML = `<div class="muted" style="padding: 12px 0; font-size: 0.88rem;">لا يوجد أشخاص مضافون بعد. أضف أول شخص من الأعلى.</div>`;
         return;
       }
 
-      container.innerHTML = state.savedPeople.map((name, idx) => `
+      container.innerHTML = state.savedPeople.map(person => `
         <div class="member-manage-item">
           <div style="min-width: 0;">
-            <strong>${escapeHtml(name)}</strong>
+            <strong>${escapeHtml(person.name)}</strong>
+            <div class="meta-line">المعرّف: ${escapeHtml(person.id.slice(0, 8))}</div>
           </div>
           <div class="member-manage-actions">
-            <button type="button" class="sm" onclick="window.__openEditPerson(${idx})">تعديل</button>
-            <button type="button" class="sm danger" onclick="window.__deleteSavedPerson(${idx})">حذف</button>
+            <button type="button" class="sm" onclick="window.__openEditPerson('${person.id}')">تعديل</button>
+            <button type="button" class="sm danger" onclick="window.__deleteSavedPerson('${person.id}')">حذف</button>
           </div>
         </div>
       `).join("");
+    }
+
+    /* ---------------- Pure JS XLSX Builder (.xlsx) ---------------- */
+    function escapeXml(val) {
+      return String(val ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&apos;");
+    }
+
+    function colIndexToLetter(colIdx) {
+      let s = "";
+      let n = colIdx + 1;
+      while (n > 0) {
+        const rem = (n - 1) % 26;
+        s = String.fromCharCode(65 + rem) + s;
+        n = Math.floor((n - 1) / 26);
+      }
+      return s;
+    }
+
+    function buildWorksheetXml(rows) {
+      const xmlRows = rows.map((row, rIdx) => {
+        const cells = row.map((cell, cIdx) => {
+          const ref = `${colIndexToLetter(cIdx)}${rIdx + 1}`;
+          if (typeof cell === "number" && Number.isFinite(cell)) {
+            return `<c r="${ref}"><v>${cell}</v></c>`;
+          }
+          return `<c r="${ref}" t="inlineStr"><is><t>${escapeXml(cell ?? "")}</t></is></c>`;
+        }).join("");
+        return `<row r="${rIdx + 1}">${cells}</row>`;
+      }).join("");
+
+      return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+        `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+        `<sheetViews><sheetView rightToLeft="1" tabSelected="1" workbookViewId="0"/></sheetViews>` +
+        `<sheetData>${xmlRows}</sheetData>` +
+        `</worksheet>`;
+    }
+
+    const CRC_TABLE = (() => {
+      const tbl = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) {
+          c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        }
+        tbl[i] = c >>> 0;
+      }
+      return tbl;
+    })();
+
+    function crc32(bytes) {
+      let c = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) {
+        c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+      }
+      return (c ^ 0xffffffff) >>> 0;
+    }
+
+    function createZipBlob(files) {
+      const encoder = new TextEncoder();
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      files.forEach(file => {
+        const nameBytes = encoder.encode(file.name);
+        const dataBytes = typeof file.data === "string" ? encoder.encode(file.data) : file.data;
+        const sum = crc32(dataBytes);
+
+        const localHeader = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(localHeader.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint16(10, 0, true);
+        lv.setUint16(12, 0, true);
+        lv.setUint32(14, sum, true);
+        lv.setUint32(18, dataBytes.length, true);
+        lv.setUint32(22, dataBytes.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lv.setUint16(28, 0, true);
+        localHeader.set(nameBytes, 30);
+
+        localParts.push(localHeader, dataBytes);
+
+        const centralHeader = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(centralHeader.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint16(12, 0, true);
+        cv.setUint16(14, 0, true);
+        cv.setUint32(16, sum, true);
+        cv.setUint32(20, dataBytes.length, true);
+        cv.setUint32(24, dataBytes.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint16(30, 0, true);
+        cv.setUint16(32, 0, true);
+        cv.setUint16(34, 0, true);
+        cv.setUint16(36, 0, true);
+        cv.setUint32(38, 0, true);
+        cv.setUint32(42, offset, true);
+        centralHeader.set(nameBytes, 46);
+
+        centralParts.push(centralHeader);
+        offset += localHeader.length + dataBytes.length;
+      });
+
+      const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(4, 0, true);
+      ev.setUint16(6, 0, true);
+      ev.setUint16(8, files.length, true);
+      ev.setUint16(10, files.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+      ev.setUint16(20, 0, true);
+
+      return new Blob([...localParts, ...centralParts, eocd], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      });
+    }
+
+    function sanitizeSheetTitle(title, fallback) {
+      const cleaned = String(title || fallback)
+        .replace(/[\\/?*[\]:]/g, " ")
+        .trim()
+        .slice(0, 31);
+      return cleaned || fallback;
+    }
+
+    function downloadXlsx(sheets, filename) {
+      const safeSheets = sheets.map((sh, idx) => ({
+        name: sanitizeSheetTitle(sh.name, `Sheet${idx + 1}`),
+        rows: sh.rows
+      }));
+
+      const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+        `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+        `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+        `<Default Extension="xml" ContentType="application/xml"/>` +
+        safeSheets.map((_, i) =>
+          `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+        ).join("") +
+        `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-package.spreadsheetml.sheet.main+xml"/>` +
+        `</Types>`;
+
+      const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+        `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+        `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>` +
+        `</Relationships>`;
+
+      const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+        `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+        `<sheets>` +
+        safeSheets.map((sh, i) =>
+          `<sheet name="${escapeXml(sh.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`
+        ).join("") +
+        `</sheets>` +
+        `</workbook>`;
+
+      const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+        `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+        safeSheets.map((_, i) =>
+          `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`
+        ).join("") +
+        `</Relationships>`;
+
+      const zipFiles = [
+        { name: "[Content_Types].xml", data: contentTypes },
+        { name: "_rels/.rels", data: rootRels },
+        { name: "xl/workbook.xml", data: workbookXml },
+        { name: "xl/_rels/workbook.xml.rels", data: workbookRels },
+        ...safeSheets.map((sh, i) => ({
+          name: `xl/worksheets/sheet${i + 1}.xml`,
+          data: buildWorksheetXml(sh.rows)
+        }))
+      ];
+
+      const blob = createZipBlob(zipFiles);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportPeopleToExcel() {
+      if (!Array.isArray(state.savedPeople) || state.savedPeople.length === 0) return;
+      const rows = [
+        ["#", "المعرف (ID)", "الاسم"],
+        ...state.savedPeople.map((p, idx) => [idx + 1, p.id, p.name])
+      ];
+      downloadXlsx([{ name: "الأشخاص", rows }], "قائمة_الأشخاص.xlsx");
+    }
+
+    function exportActiveGam3iaToExcel() {
+      const g = getActiveGam3ia();
+      if (!g) return;
+      const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
+      const baseAmount = getRoundBaseInstallment(g);
+
+      const settingsRows = [
+        ["اسم الجمعية", g.title],
+        ["معرف الجمعية", g.id],
+        ["قيمة قسط الدور", baseAmount],
+        ["عدد الأدوار", totalPlaces],
+        ["نوع الفترة", unitLabel(g.periodUnit)],
+        ["تاريخ البداية", g.startDate],
+        ["الفترة الحالية", g.activePeriod]
+      ];
+
+      const agg = getAggregatedMembersForPeriod(g, g.activePeriod);
+      const personSummaryRows = [
+        [
+          "معرف الشخص",
+          "الاسم",
+          "أدوار القبض",
+          `إجمالي الدفع في فترة ${g.activePeriod}`,
+          `استلام في فترة ${g.activePeriod}`,
+          "إجمالي الاستلام في الجمعية",
+          "ملخص الفترات المدفوعة"
+        ],
+        ...agg.map(row => [
+          row.personId || row.key,
+          row.name,
+          row.payoutRounds.join(", "),
+          row.totalPayPerPeriod,
+          row.periodReceiveAmount,
+          row.totalReceiveAcrossGam3ia,
+          row.paidSummary
+        ])
+      ];
+
+      const roundsRows = [
+        [
+          "رقم الدور",
+          "تاريخ الفترة",
+          "إجمالي قبض الدور",
+          "مجموع الأقساط الموزعة",
+          "المشاركون في الدور (الاسم - القسط - النسبة - الاستلام)"
+        ]
+      ];
+      for (let r = 1; r <= totalPlaces; r++) {
+        const rMembers = getRoundMembers(g, r);
+        const pot = getRoundPotAmount(g, r);
+        const sumPay = getRoundTotalPay(g, r);
+        const detailStr = rMembers.map(m => {
+          const pay = getMemberPayAmount(g, m);
+          const pct = formatRatioPercent(getMemberPayoutShareRatio(g, m));
+          const recv = getMemberReceiveAmount(g, m);
+          return `${m.name}: دفع ${pay} (${pct}) / استلام ${recv}`;
+        }).join(" | ");
+        roundsRows.push([
+          r,
+          getPeriodDateText(g.startDate, r, g.periodUnit),
+          pot,
+          sumPay,
+          detailStr || "لا يوجد مشاركون"
+        ]);
+      }
+
+      const periodHeader = ["معرف العضو", "معرف الشخص", "الاسم", "دور القبض", "قسط الدفع", "حصة الاستلام"];
+      for (let p = 1; p <= totalPlaces; p++) {
+        periodHeader.push(`فترة ${p} دفع`);
+        periodHeader.push(`فترة ${p} استلام`);
+      }
+
+      const detailRows = [
+        periodHeader,
+        ...getSortedMembers(g).map(m => {
+          const row = [
+            m.id,
+            m.personId || "",
+            m.name,
+            Number(m.payoutRound),
+            getMemberPayAmount(g, m),
+            getMemberReceiveAmount(g, m)
+          ];
+          for (let p = 1; p <= totalPlaces; p++) {
+            row.push(getPaymentRecord(g, p, m.id) ? "مدفوع" : "لم يدفع");
+            row.push(getReceiptRecord(g, p, m.id) ? "مستلم" : "-");
+          }
+          return row;
+        })
+      ];
+
+      const safeFile = (g.title || "جمعية").replace(/[\\/:*?"<>|]/g, "_");
+      downloadXlsx([
+        { name: "ملخص الأشخاص", rows: personSummaryRows },
+        { name: "الأدوار", rows: roundsRows },
+        { name: "تفاصيل الأعضاء والفترات", rows: detailRows },
+        { name: "إعدادات الجمعية", rows: settingsRows }
+      ], `${safeFile}_تفاصيل.xlsx`);
     }
 
     function escapeHtml(str) {
@@ -1795,6 +2311,7 @@
       const gam3iaSelect = document.getElementById("gam3iaSelect");
       const openAddMemberBtn = document.getElementById("openAddMemberBtn");
       const openGam3iaSettingsBtn = document.getElementById("openGam3iaSettingsBtn");
+      const exportGam3iaExcelBtn = document.getElementById("exportGam3iaExcelBtn");
       const openDeleteGam3iaModalBtn = document.getElementById("openDeleteGam3iaModalBtn");
       const periodSelect = document.getElementById("periodSelect");
       const mobileList = document.getElementById("mobileMembersList");
@@ -1806,6 +2323,7 @@
         gam3iaSelect.disabled = true;
         openAddMemberBtn.disabled = true;
         openGam3iaSettingsBtn.disabled = true;
+        exportGam3iaExcelBtn.disabled = true;
         openDeleteGam3iaModalBtn.disabled = true;
         periodSelect.innerHTML = `<option value="1">لا توجد فترات</option>`;
         periodSelect.disabled = true;
@@ -1828,6 +2346,7 @@
       gam3iaSelect.disabled = false;
       openAddMemberBtn.disabled = false;
       openGam3iaSettingsBtn.disabled = false;
+      exportGam3iaExcelBtn.disabled = false;
       openDeleteGam3iaModalBtn.disabled = false;
       periodSelect.disabled = false;
 
@@ -1835,24 +2354,20 @@
       if (g.activePeriod > totalPlaces) g.activePeriod = 1;
       if (g.activePeriod < 1) g.activePeriod = 1;
 
-      const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
-      const deductRecipientShare = Boolean(!recipientNoPay && state.userSettings?.deductRecipientShare);
       const showSummaryCol = Boolean(state.userSettings?.showSummaryCol);
+      const aggregatedRows = getAggregatedMembersForPeriod(g, g.activePeriod);
 
       const potAmount = getRoundPotAmount(g, g.activePeriod);
-      const periodPayments = g.payments[g.activePeriod] || {};
-      const paidAmount = g.members.reduce((sum, m) => sum + (periodPayments[m.id] ? getMemberPayAmount(g, m) : 0), 0);
-      const recipients = getRoundMembers(g, g.activePeriod);
+      const paidAmount = aggregatedRows.reduce((sum, row) => sum + (row.isAllPaid ? row.totalPayPerPeriod : 0), 0);
+      const recipients = aggregatedRows.filter(row => row.isRecipientInPeriod);
       const recipientNames = recipients.map(r => r.name).join("، ");
 
       gam3iaSelect.innerHTML = state.gam3iat.map(item =>
-        `<option value="${item.id}" ${item.id === g.id ? "selected" : ""}>${escapeHtml(item.title)} (${item.members.length} مشارك • ${item.totalPlaces} دور)</option>`
+        `<option value="${item.id}" ${item.id === g.id ? "selected" : ""}>${escapeHtml(item.title)} (${aggregatedRows.length} شخص • ${item.totalPlaces} دور)</option>`
       ).join("");
 
       document.getElementById("gam3iaSummary").textContent =
-        `${unitLabel(g.periodUnit)} • الأدوار: ${totalPlaces} • المشاركون: ${g.members.length} • قسط الدور: ${formatMoney(g.amountPerPeriod)} • قبض الدور ${g.activePeriod}: ${formatMoney(potAmount)}${deductRecipientShare ? " (مخصوم حصة المستلم)" : ""}`;
-
-      openAddMemberBtn.textContent = `👤 إضافة عضو`;
+        `${unitLabel(g.periodUnit)} • الأدوار: ${totalPlaces} • الأشخاص: ${aggregatedRows.length} • قسط الدور: ${formatMoney(g.amountPerPeriod)} • قبض الدور ${g.activePeriod}: ${formatMoney(potAmount)}`;
 
       document.getElementById("titleInput").value = g.title;
       document.getElementById("amountInput").value = g.amountPerPeriod;
@@ -1884,14 +2399,14 @@
       }
 
       const savedSelect = document.getElementById("savedPersonSelect");
-      const uniquePeople = [...new Set(state.savedPeople)].sort((a, b) => a.localeCompare(b, "ar"));
+      const uniquePeople = [...state.savedPeople].sort((a, b) => a.name.localeCompare(b.name, "ar"));
       savedSelect.innerHTML = `<option value="">-- اختر من المحفوظين أو اكتب اسماً جديداً --</option>` +
-        uniquePeople.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
+        uniquePeople.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}</option>`).join("");
 
       document.getElementById("stats").innerHTML = `
         <div class="stat">
-          <div class="label">الأدوار / المشاركون</div>
-          <div class="value">${totalPlaces} دور • ${g.members.length} فرد</div>
+          <div class="label">الأدوار / الأشخاص</div>
+          <div class="value">${totalPlaces} دور • ${aggregatedRows.length} شخص</div>
         </div>
         <div class="stat">
           <div class="label">إجمالي قبض الدور ${g.activePeriod}</div>
@@ -1917,90 +2432,84 @@
 
       const activeDateText = getPeriodDateText(g.startDate, g.activePeriod, g.periodUnit);
       document.getElementById("periodTitle").textContent =
-        `${g.title} — فترة ${g.activePeriod} • ${activeDateText}${recipients.length > 0 ? ` • دور ${recipientNames}` : ""}`;
+        `${g.title} — دور/فترة ${g.activePeriod} • ${activeDateText}${recipients.length > 0 ? ` • يستلم: ${recipientNames}` : ""}`;
       document.getElementById("periodDetails").textContent =
         recipients.length > 0
-          ? `توزيع الاستلام: ${recipients.map(r => `${r.name} (${formatMoney(getMemberReceiveAmount(g, r))} • ${formatRatioPercent(getMemberPayoutShareRatio(g, r))})`).join(" • ")}`
+          ? `إجمالي ما يُعطى في هذا الدور: ${recipients.map(r => `${r.name} (${formatMoney(r.periodReceiveAmount)})`).join(" • ")}`
           : "لم يتم تعيين مستلم لهذا الدور بعد";
 
       if (showSummaryCol) {
         thead.innerHTML = `
           <tr>
-            <th>الدور وتاريخ القبض</th>
-            <th>العضو والحصص</th>
+            <th>أدوار القبض</th>
+            <th>الشخص (إجمالي الدفع والاستلام)</th>
             <th>الفترات المدفوعة</th>
-            <th>حالة الفترة ${g.activePeriod}</th>
+            <th>حالة فترة ${g.activePeriod}</th>
             <th>الإجراءات</th>
           </tr>
         `;
       } else {
         thead.innerHTML = `
           <tr>
-            <th>الدور وتاريخ القبض</th>
-            <th>العضو والحصص</th>
+            <th>أدوار القبض</th>
+            <th>الشخص (إجمالي الدفع والاستلام)</th>
             <th>الحالة والوقت</th>
             <th>الإجراءات</th>
           </tr>
         `;
       }
 
-      if (sorted.length === 0) {
+      if (aggregatedRows.length === 0) {
         mobileList.innerHTML = `<div class="muted" style="font-size: 0.88rem;">لا يوجد أعضاء بعد. اضغط على "إضافة عضو" أو افتح "إعدادات الجمعية".</div>`;
         tbody.innerHTML = `<tr><td colspan="${showSummaryCol ? 5 : 4}" class="muted">لا يوجد أعضاء بعد. اضغط على "إضافة عضو" أو افتح "إعدادات الجمعية".</td></tr>`;
         return;
       }
 
-      mobileList.innerHTML = sorted.map(member => {
-        const payRec = getPaymentRecord(g, g.activePeriod, member.id);
-        const isPaid = Boolean(payRec);
-        const isRecipient = Number(member.payoutRound) === g.activePeriod;
-        const recRecord = isRecipient ? getReceiptRecord(g, g.activePeriod, member.id) : null;
-        const hasReceived = Boolean(recRecord);
-        const hidePayBtn = isRecipient && (recipientNoPay || deductRecipientShare);
-        const paidSummary = getPaidPeriodsSummary(g, member.id, totalPlaces);
-        const memberPayAmt = getMemberPayAmount(g, member);
-        const memberRecvAmt = getMemberReceiveAmount(g, member);
-        const sharePct = formatRatioPercent(getMemberPayoutShareRatio(g, member));
+      mobileList.innerHTML = aggregatedRows.map(row => {
+        const roundsText = row.payoutRounds.map(r => `دور ${r}`).join("، ");
+        const showPayBtn = row.payableEntries.length > 0;
+        const showRecBtn = row.isRecipientInPeriod && row.recipientEntries.length > 0;
 
         return `
-          <div class="member-card ${isRecipient ? "recipient-card" : ""}">
+          <div class="member-card ${row.isRecipientInPeriod ? "recipient-card" : ""}">
             <div class="member-card-top">
               <div style="min-width: 0;">
-                <strong>${escapeHtml(member.name)}</strong>
-                <div class="meta-line">دور ${member.payoutRound} • ${getPeriodDateText(g.startDate, member.payoutRound, g.periodUnit)}</div>
-                <div class="meta-line">قسط الدفع: ${formatMoney(memberPayAmt)} • نصيب الاستلام: ${formatMoney(memberRecvAmt)} (${sharePct})</div>
+                <strong>${escapeHtml(row.name)}</strong>
+                <div class="meta-line">${escapeHtml(roundsText)}</div>
+                <div class="meta-line">تحصيل في فترة ${g.activePeriod}: <strong>${formatMoney(row.totalPayPerPeriod)}</strong> • إجمالي استلامه: <strong>${formatMoney(row.totalReceiveAcrossGam3ia)}</strong></div>
+                ${row.isRecipientInPeriod ? `<div class="meta-line">يستلم في هذا الدور: <strong>${formatMoney(row.periodReceiveAmount)}</strong></div>` : ""}
               </div>
               <div class="member-card-badges">
-                ${isRecipient ? '<span class="badge payout">يستلم</span>' : ""}
-                <span class="badge ${isPaid ? "ok" : "warn"}">${isPaid ? "مدفوع" : "لم يدفع"}</span>
-                ${isRecipient ? `<span class="badge ${hasReceived ? "ok" : "warn"}">${hasReceived ? "استلم" : "لم يستلم"}</span>` : ""}
+                ${row.isRecipientInPeriod ? '<span class="badge payout">يستلم</span>' : ""}
+                ${showPayBtn ? `<span class="badge ${row.isAllPaid ? "ok" : "warn"}">${row.isAllPaid ? "دفع" : "لم يدفع"}</span>` : ""}
+                ${row.isRecipientInPeriod ? `<span class="badge ${row.hasReceived ? "ok" : "warn"}">${row.hasReceived ? "استلم" : "لم يستلم"}</span>` : ""}
               </div>
             </div>
 
             ${showSummaryCol ? `
               <div>
                 <div class="meta-line" style="margin-top: 0; margin-bottom: 3px;">الفترات المدفوعة:</div>
-                <span class="periods-strip">${escapeHtml(paidSummary)}</span>
+                <span class="periods-strip">${escapeHtml(row.paidSummary)}</span>
               </div>
             ` : ""}
 
-            ${isPaid || hasReceived ? `
+            ${row.isAllPaid || row.hasReceived ? `
               <div class="meta-line">
-                ${isPaid ? `دفع: ${formatTime(payRec.paidAt)}` : ""}
-                ${isPaid && hasReceived ? " • " : ""}
-                ${hasReceived ? `استلام: ${formatTime(recRecord.receivedAt)}` : ""}
+                ${row.isAllPaid && row.latestPaidAt ? `دفع: ${formatTime(row.latestPaidAt)}` : ""}
+                ${row.isAllPaid && row.latestPaidAt && row.hasReceived && row.latestReceivedAt ? " • " : ""}
+                ${row.hasReceived && row.latestReceivedAt ? `استلام: ${formatTime(row.latestReceivedAt)}` : ""}
               </div>
             ` : ""}
 
             <div class="member-card-actions">
-              ${!hidePayBtn ? `
-                <button type="button" class="sm" style="flex: 1;" onclick="window.__togglePayment('${member.id}')">
-                  ${isPaid ? "إلغاء الدفع" : "تأكيد الدفع"}
+              ${showPayBtn ? `
+                <button type="button" class="sm" style="flex: 1;" onclick="window.__toggleAggPay('${escapeHtml(row.key)}')">
+                  ${row.isAllPaid ? "إلغاء الدفع" : `تأكيد الدفع (${formatMoney(row.totalPayPerPeriod)})`}
                 </button>
               ` : ""}
-              ${isRecipient ? `
-                <button type="button" class="sm primary" style="flex: 1;" onclick="window.__toggleReceipt('${member.id}')">
-                  ${hasReceived ? "إلغاء الاستلام" : "تأكيد الاستلام"}
+              ${showRecBtn ? `
+                <button type="button" class="sm primary" style="flex: 1;" onclick="window.__toggleAggRec('${escapeHtml(row.key)}')">
+                  ${row.hasReceived ? "إلغاء الاستلام" : `تأكيد الاستلام (${formatMoney(row.periodReceiveAmount)})`}
                 </button>
               ` : ""}
             </div>
@@ -2008,56 +2517,51 @@
         `;
       }).join("");
 
-      tbody.innerHTML = sorted.map(member => {
-        const payRec = getPaymentRecord(g, g.activePeriod, member.id);
-        const isPaid = Boolean(payRec);
-        const isRecipient = Number(member.payoutRound) === g.activePeriod;
-        const recRecord = isRecipient ? getReceiptRecord(g, g.activePeriod, member.id) : null;
-        const hasReceived = Boolean(recRecord);
-        const hidePayBtn = isRecipient && (recipientNoPay || deductRecipientShare);
-        const paidSummary = getPaidPeriodsSummary(g, member.id, totalPlaces);
-        const memberPayAmt = getMemberPayAmount(g, member);
-        const memberRecvAmt = getMemberReceiveAmount(g, member);
-        const sharePct = formatRatioPercent(getMemberPayoutShareRatio(g, member));
+      tbody.innerHTML = aggregatedRows.map(row => {
+        const roundsText = row.payoutRounds.map(r => `دور ${r}`).join("، ");
+        const showPayBtn = row.payableEntries.length > 0;
+        const showRecBtn = row.isRecipientInPeriod && row.recipientEntries.length > 0;
 
         return `
-          <tr class="${isRecipient ? "recipient-row" : ""}">
+          <tr class="${row.isRecipientInPeriod ? "recipient-row" : ""}">
             <td>
-              <strong>دور ${member.payoutRound}</strong>
-              <div class="meta-line">تاريخ القبض: ${getPeriodDateText(g.startDate, member.payoutRound, g.periodUnit)}</div>
-              ${isRecipient ? '<div style="margin-top: 3px;"><span class="badge payout">يستلم في دوره</span></div>' : ""}
+              <strong>${escapeHtml(roundsText)}</strong>
+              ${row.isRecipientInPeriod ? '<div style="margin-top: 3px;"><span class="badge payout">يستلم في هذا الدور</span></div>' : ""}
             </td>
             <td>
-              <strong>${escapeHtml(member.name)}</strong>
-              <div class="meta-line">قسط: ${formatMoney(memberPayAmt)} • استلام: ${formatMoney(memberRecvAmt)} (${sharePct})</div>
+              <strong>${escapeHtml(row.name)}</strong>
+              <div class="meta-line">تحصيل فترة ${g.activePeriod}: <strong>${formatMoney(row.totalPayPerPeriod)}</strong> • إجمالي الاستلام: <strong>${formatMoney(row.totalReceiveAcrossGam3ia)}</strong></div>
+              ${row.isRecipientInPeriod ? `<div class="meta-line">استلام هذا الدور: <strong>${formatMoney(row.periodReceiveAmount)}</strong></div>` : ""}
             </td>
             ${showSummaryCol ? `
               <td>
-                <span class="periods-strip" title="الفترات المدفوعة">${escapeHtml(paidSummary)}</span>
+                <span class="periods-strip" title="الفترات المدفوعة">${escapeHtml(row.paidSummary)}</span>
               </td>
             ` : ""}
             <td>
-              <div>
-                <span class="badge ${isPaid ? "ok" : "warn"}">${isPaid ? "مدفوع" : "لم يدفع"}</span>
-                ${isPaid ? `<div class="meta-line">وقت الدفع: ${formatTime(payRec.paidAt)}</div>` : ""}
-              </div>
-              ${isRecipient ? `
-                <div style="margin-top: 4px;">
-                  <span class="badge ${hasReceived ? "ok" : "warn"}">${hasReceived ? "تم الاستلام" : "لم يستلم بعد"}</span>
-                  ${hasReceived ? `<div class="meta-line">وقت الاستلام: ${formatTime(recRecord.receivedAt)}</div>` : ""}
+              ${showPayBtn ? `
+                <div>
+                  <span class="badge ${row.isAllPaid ? "ok" : "warn"}">${row.isAllPaid ? "مدفوع" : "لم يدفع"}</span>
+                  ${row.isAllPaid && row.latestPaidAt ? `<div class="meta-line">وقت الدفع: ${formatTime(row.latestPaidAt)}</div>` : ""}
+                </div>
+              ` : ""}
+              ${row.isRecipientInPeriod ? `
+                <div style="margin-top: ${showPayBtn ? "4px" : "0"};">
+                  <span class="badge ${row.hasReceived ? "ok" : "warn"}">${row.hasReceived ? "تم الاستلام" : "لم يستلم بعد"}</span>
+                  ${row.hasReceived && row.latestReceivedAt ? `<div class="meta-line">وقت الاستلام: ${formatTime(row.latestReceivedAt)}</div>` : ""}
                 </div>
               ` : ""}
             </td>
             <td>
               <div class="actions-cell">
-                ${!hidePayBtn ? `
-                  <button type="button" class="sm" onclick="window.__togglePayment('${member.id}')">
-                    ${isPaid ? "إلغاء الدفع" : "تأكيد الدفع"}
+                ${showPayBtn ? `
+                  <button type="button" class="sm" onclick="window.__toggleAggPay('${escapeHtml(row.key)}')">
+                    ${row.isAllPaid ? "إلغاء الدفع" : "تأكيد الدفع"}
                   </button>
                 ` : ""}
-                ${isRecipient ? `
-                  <button type="button" class="sm primary" onclick="window.__toggleReceipt('${member.id}')">
-                    ${hasReceived ? "إلغاء الاستلام" : "تأكيد الاستلام"}
+                ${showRecBtn ? `
+                  <button type="button" class="sm primary" onclick="window.__toggleAggRec('${escapeHtml(row.key)}')">
+                    ${row.hasReceived ? "إلغاء الاستلام" : "تأكيد الاستلام"}
                   </button>
                 ` : ""}
               </div>
@@ -2067,11 +2571,26 @@
       }).join("");
     }
 
-    window.__togglePayment = togglePayment;
-    window.__toggleReceipt = toggleReceipt;
+    window.__toggleAggPay = (key) => {
+      const g = getActiveGam3ia();
+      if (!g) return;
+      const row = getAggregatedMembersForPeriod(g, g.activePeriod).find(r => r.key === key);
+      if (row) toggleAggregatedPayment(g, row);
+    };
+
+    window.__toggleAggRec = (key) => {
+      const g = getActiveGam3ia();
+      if (!g) return;
+      const row = getAggregatedMembersForPeriod(g, g.activePeriod).find(r => r.key === key);
+      if (row) toggleAggregatedReceipt(g, row);
+    };
+
     window.__removeMember = requestRemoveMember;
     window.__openSwap = openSwapModal;
     window.__openShift = openShiftModal;
+
+    document.getElementById("exportPeopleExcelBtn").addEventListener("click", exportPeopleToExcel);
+    document.getElementById("exportGam3iaExcelBtn").addEventListener("click", exportActiveGam3iaToExcel);
 
     document.getElementById("tabGam3iatBtn").addEventListener("click", () => switchTab("gam3iat"));
     document.getElementById("tabPeopleBtn").addEventListener("click", () => switchTab("people"));
@@ -2081,22 +2600,27 @@
       const input = document.getElementById("newPersonNameInput");
       const cleanName = input.value.trim();
       if (!cleanName) return;
-      if (!state.savedPeople.includes(cleanName)) {
-        state.savedPeople.push(cleanName);
-        saveState();
-      }
+      findOrCreatePerson(cleanName);
+      saveState();
       input.value = "";
       render();
     });
 
     document.getElementById("editPersonForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      if (activeEditPersonIndex === null || activeEditPersonIndex < 0 || activeEditPersonIndex >= state.savedPeople.length) {
-        return;
-      }
+      if (!activeEditPersonId) return;
+      const person = state.savedPeople.find(p => p.id === activeEditPersonId);
+      if (!person) return;
       const nextName = document.getElementById("editPersonInput").value.trim();
       if (!nextName) return;
-      state.savedPeople[activeEditPersonIndex] = nextName;
+      person.name = nextName;
+      state.gam3iat.forEach(g => {
+        (g.members || []).forEach(m => {
+          if (m.personId === person.id) {
+            m.name = nextName;
+          }
+        });
+      });
       saveState();
       closeModal("editPersonModal");
       render();
@@ -2361,13 +2885,12 @@
         return;
       }
 
-      if (!state.savedPeople.includes(name)) {
-        state.savedPeople.push(name);
-      }
+      const person = findOrCreatePerson(name);
 
       g.members.push({
         id: crypto.randomUUID(),
-        name,
+        personId: person ? person.id : null,
+        name: person ? person.name : name,
         payoutRound,
         payAmount
       });
