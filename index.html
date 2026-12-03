@@ -1092,8 +1092,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "gam3ia_periods_ar_v19";
-    const LEGACY_KEYS = ["gam3ia_periods_ar_v18", "gam3ia_periods_ar_v17"];
+    const STORAGE_KEY = "gam3ia_periods_ar_v20";
+    const LEGACY_KEYS = ["gam3ia_periods_ar_v19", "gam3ia_periods_ar_v18", "gam3ia_periods_ar_v17"];
     const THEME_KEY = "gam3ia_theme_v1";
     const EPSILON = 0.001;
 
@@ -1482,6 +1482,7 @@
 
         grp.entries.push({
           member: m,
+          roundNum: Number(m.payoutRound),
           payAmt,
           recvAmt,
           isRecInThisPeriod,
@@ -1499,7 +1500,17 @@
       });
 
       return [...groups.values()].map(grp => {
-        grp.payoutRounds = [...new Set(grp.payoutRounds)].sort((a, b) => a - b);
+        const roundTotals = new Map();
+        grp.entries.forEach(e => {
+          if (!roundTotals.has(e.roundNum)) {
+            roundTotals.set(e.roundNum, { roundNum: e.roundNum, recvAmt: 0, payAmt: 0 });
+          }
+          const rt = roundTotals.get(e.roundNum);
+          rt.recvAmt += e.recvAmt;
+          rt.payAmt += e.payAmt;
+        });
+        const roundBreakdowns = [...roundTotals.values()].sort((a, b) => a.roundNum - b.roundNum);
+        grp.payoutRounds = roundBreakdowns.map(r => r.roundNum);
 
         const payableEntries = grp.entries.filter(e => !e.hideThisEntryPay);
         const paidEntries = payableEntries.filter(e => Boolean(getPaymentRecord(g, periodNum, e.member.id)));
@@ -1532,6 +1543,7 @@
 
         return {
           ...grp,
+          roundBreakdowns,
           payableEntries,
           recipientEntries,
           isAllPaid,
@@ -2132,7 +2144,7 @@
         `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
         `<Default Extension="xml" ContentType="application/xml"/>` +
         safeSheets.map((_, i) =>
-          `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+          `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-package.spreadsheetml.worksheet+xml"/>`
         ).join("") +
         `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-package.spreadsheetml.sheet.main+xml"/>` +
         `</Types>`;
@@ -2210,7 +2222,7 @@
         [
           "معرف الشخص",
           "الاسم",
-          "أدوار القبض",
+          "أدوار القبض وتفاصيلها",
           `إجمالي الدفع في فترة ${g.activePeriod}`,
           `استلام في فترة ${g.activePeriod}`,
           "إجمالي الاستلام في الجمعية",
@@ -2219,7 +2231,7 @@
         ...agg.map(row => [
           row.personId || row.key,
           row.name,
-          row.payoutRounds.join(", "),
+          row.roundBreakdowns.map(rb => `دور ${rb.roundNum}: ${rb.recvAmt}`).join(" | "),
           row.totalPayPerPeriod,
           row.periodReceiveAmount,
           row.totalReceiveAcrossGam3ia,
@@ -2301,6 +2313,15 @@
       if (unit === "week") return "أسبوعي";
       if (unit === "day") return "يومي";
       return "شهري";
+    }
+
+    function formatRoundBreakdownHtml(row) {
+      if (!Array.isArray(row.roundBreakdowns) || row.roundBreakdowns.length === 0) {
+        return "—";
+      }
+      return row.roundBreakdowns
+        .map(rb => `دور ${rb.roundNum} (${formatMoney(rb.recvAmt)})`)
+        .join(" • ");
     }
 
     function render() {
@@ -2441,7 +2462,7 @@
       if (showSummaryCol) {
         thead.innerHTML = `
           <tr>
-            <th>أدوار القبض</th>
+            <th>أدوار القبض وتفاصيلها</th>
             <th>الشخص (إجمالي الدفع والاستلام)</th>
             <th>الفترات المدفوعة</th>
             <th>حالة فترة ${g.activePeriod}</th>
@@ -2451,7 +2472,7 @@
       } else {
         thead.innerHTML = `
           <tr>
-            <th>أدوار القبض</th>
+            <th>أدوار القبض وتفاصيلها</th>
             <th>الشخص (إجمالي الدفع والاستلام)</th>
             <th>الحالة والوقت</th>
             <th>الإجراءات</th>
@@ -2466,7 +2487,7 @@
       }
 
       mobileList.innerHTML = aggregatedRows.map(row => {
-        const roundsText = row.payoutRounds.map(r => `دور ${r}`).join("، ");
+        const roundsDetailText = formatRoundBreakdownHtml(row);
         const showPayBtn = row.payableEntries.length > 0;
         const showRecBtn = row.isRecipientInPeriod && row.recipientEntries.length > 0;
 
@@ -2475,7 +2496,7 @@
             <div class="member-card-top">
               <div style="min-width: 0;">
                 <strong>${escapeHtml(row.name)}</strong>
-                <div class="meta-line">${escapeHtml(roundsText)}</div>
+                <div class="meta-line">${escapeHtml(roundsDetailText)}</div>
                 <div class="meta-line">تحصيل في فترة ${g.activePeriod}: <strong>${formatMoney(row.totalPayPerPeriod)}</strong> • إجمالي استلامه: <strong>${formatMoney(row.totalReceiveAcrossGam3ia)}</strong></div>
                 ${row.isRecipientInPeriod ? `<div class="meta-line">يستلم في هذا الدور: <strong>${formatMoney(row.periodReceiveAmount)}</strong></div>` : ""}
               </div>
@@ -2518,14 +2539,14 @@
       }).join("");
 
       tbody.innerHTML = aggregatedRows.map(row => {
-        const roundsText = row.payoutRounds.map(r => `دور ${r}`).join("، ");
+        const roundsDetailText = formatRoundBreakdownHtml(row);
         const showPayBtn = row.payableEntries.length > 0;
         const showRecBtn = row.isRecipientInPeriod && row.recipientEntries.length > 0;
 
         return `
           <tr class="${row.isRecipientInPeriod ? "recipient-row" : ""}">
             <td>
-              <strong>${escapeHtml(roundsText)}</strong>
+              <strong>${escapeHtml(roundsDetailText)}</strong>
               ${row.isRecipientInPeriod ? '<div style="margin-top: 3px;"><span class="badge payout">يستلم في هذا الدور</span></div>' : ""}
             </td>
             <td>
