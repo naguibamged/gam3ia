@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icons/crowdfunding.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icons/crowdfunding.png" />
-  <title>إدارة الجمعيات</title>
+  <title>منظم الجمعيات</title>
   <style>
     :root {
       --bg: #f4f2ff;
@@ -184,18 +184,9 @@
 
     .toolbar-actions {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
       margin-top: 10px;
-    }
-
-    @media (max-width: 600px) {
-      .toolbar-actions {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      }
-      .toolbar-actions > button:last-child {
-        grid-column: 1 / -1;
-      }
     }
 
     .people-header-row {
@@ -205,6 +196,12 @@
       gap: 8px;
       flex-wrap: wrap;
       margin-bottom: 6px;
+    }
+
+    .people-header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .stats {
@@ -229,7 +226,7 @@
         gap: 10px;
       }
       .toolbar-actions {
-        grid-template-columns: repeat(3, minmax(160px, 220px));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
       }
     }
 
@@ -727,7 +724,7 @@
       <img class="brand-logo" src="./icons/crowdfunding.png" alt="" width="40" height="40" />
       <div>
         <h1>منظم الجمعيات</h1>
-        <div class="sub">إدارة الجمعيات والفترات وتسجيل الدفع والاستلام</div>
+        <div class="sub">منظم الجمعيات والادوار وتسجيل الدفع والاستلام</div>
       </div>
     </div>
     <div class="header-btns">
@@ -761,7 +758,9 @@
         <div class="toolbar-actions">
           <button type="button" class="primary" id="openAddMemberBtn">👤 إضافة عضو</button>
           <button type="button" id="openGam3iaSettingsBtn">🛠️ إعدادات الجمعية</button>
-          <button type="button" id="exportGam3iaExcelBtn">📊 تصدير Excel</button>
+          <button type="button" id="exportGam3iaExcelBtn">نسخ احتياطي</button>
+          <button type="button" id="importGam3iaExcelBtn">استيراد</button>
+          <input type="file" id="importGam3iaExcelInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
         </div>
 
         <div class="sub" id="gam3iaSummary" style="margin-top: 8px;"></div>
@@ -770,7 +769,7 @@
       <!-- إحصائيات سريعة -->
       <section class="stats" id="stats" style="margin-top: 10px;"></section>
 
-      <!-- قائمة الأعضاء والفترات -->
+      <!-- قائمة الأعضاء والأدوار -->
       <section class="card" style="margin-top: 10px;">
         <div class="list-header">
           <div style="min-width: 0;">
@@ -778,7 +777,7 @@
             <div class="sub" id="periodDetails"></div>
           </div>
           <div style="width: 100%;">
-            <label for="periodSelect">الفترة الحالية (الدور)</label>
+            <label for="periodSelect">الدور الحالي</label>
             <select id="periodSelect"></select>
           </div>
         </div>
@@ -798,7 +797,11 @@
       <section class="card">
         <div class="people-header-row">
           <h2 style="margin: 0;">👥 إدارة الأشخاص</h2>
-          <button type="button" class="sm" id="exportPeopleExcelBtn">📊 تصدير Excel</button>
+          <div class="people-header-actions">
+            <button type="button" class="sm" id="exportPeopleExcelBtn">نسخ احتياطي</button>
+            <button type="button" class="sm" id="importPeopleExcelBtn">استيراد</button>
+          </div>
+          <input type="file" id="importPeopleExcelInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
         </div>
         <div class="sub">أضف أسماء الأشخاص الذين تشارك معهم أو تعدّل أو تحذف الأسماء المحفوظة. بياناتك تُحفظ تلقائياً على جهازك.</div>
 
@@ -837,11 +840,11 @@
         </div>
         <div class="row" style="margin-top: 10px;">
           <div>
-            <label for="newGam3iaPlacesInput">عدد الأدوار / الفترات</label>
+            <label for="newGam3iaPlacesInput">عدد الأدوار</label>
             <input id="newGam3iaPlacesInput" type="number" min="1" max="60" value="10" required />
           </div>
           <div>
-            <label for="newGam3iaUnitInput">نوع الفترة</label>
+            <label for="newGam3iaUnitInput">نوع الدور</label>
             <select id="newGam3iaUnitInput">
               <option value="month">شهري</option>
               <option value="week">أسبوعي</option>
@@ -886,11 +889,11 @@
         </div>
         <div class="row" style="margin-top: 10px;">
           <div>
-            <label for="totalPlacesInput">عدد الأدوار / الفترات</label>
+            <label for="totalPlacesInput">عدد الأدوار</label>
             <input id="totalPlacesInput" type="number" min="1" max="60" required />
           </div>
           <div>
-            <label for="periodUnitInput">نوع الفترة</label>
+            <label for="periodUnitInput">نوع الدور</label>
             <select id="periodUnitInput">
               <option value="month">شهري</option>
               <option value="week">أسبوعي</option>
@@ -947,7 +950,7 @@
             <input id="memberNameInput" type="text" placeholder="اكتب اسم العضو" required />
           </div>
           <div>
-            <label for="payoutRoundInput">دور القبض (رقم الفترة)</label>
+            <label for="payoutRoundInput">دور القبض (رقم الدور)</label>
             <input id="payoutRoundInput" type="number" min="1" required />
           </div>
           <div>
@@ -974,7 +977,7 @@
       <div>
         <label class="checkbox-row" style="margin-top: 0;">
           <input type="checkbox" id="showSummaryColInput" />
-          <span>إظهار ملخص الفترات المدفوعة لكل عضو (مثال: 1 2 3 4 أو 1 - 3 4)</span>
+          <span>إظهار ملخص الأدوار المدفوعة لكل عضو (مثال: 1 2 3 4 أو 1 - 3 4)</span>
         </label>
 
         <label class="checkbox-row">
@@ -2192,113 +2195,568 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
+    const BACKUP_VERSION = 1;
+
+    function sheetWithLabels(keys, labels, dataRows) {
+      return [keys, labels, ...dataRows];
+    }
+
+    function metaSheetRows(pairs) {
+      return sheetWithLabels(
+        ["key", "value"],
+        ["المفتاح", "القيمة"],
+        pairs
+      );
+    }
+
+    function boolText(value) {
+      return value ? "true" : "false";
+    }
+
+    function collectPaymentRows(g) {
+      const rows = [];
+      const payments = g.payments || {};
+      Object.keys(payments).forEach(period => {
+        const bucket = payments[period] || {};
+        Object.keys(bucket).forEach(memberId => {
+          const rec = bucket[memberId];
+          if (!rec || !memberId) return;
+          rows.push([Number(period), memberId, rec.paidAt || ""]);
+        });
+      });
+      rows.sort((a, b) => a[0] - b[0] || String(a[1]).localeCompare(String(b[1])));
+      return rows;
+    }
+
+    function collectReceiptRows(g) {
+      const rows = [];
+      const receipts = g.receipts || {};
+      Object.keys(receipts).forEach(period => {
+        const rec = receipts[period];
+        if (!rec) return;
+        const seen = new Set();
+        if (rec.byMember && typeof rec.byMember === "object") {
+          Object.keys(rec.byMember).forEach(memberId => {
+            const item = rec.byMember[memberId];
+            if (!item || !memberId) return;
+            seen.add(memberId);
+            rows.push([Number(period), memberId, item.receivedAt || ""]);
+          });
+        }
+        if (rec.memberId && !seen.has(rec.memberId)) {
+          rows.push([Number(period), rec.memberId, rec.receivedAt || ""]);
+        }
+      });
+      rows.sort((a, b) => a[0] - b[0] || String(a[1]).localeCompare(String(b[1])));
+      return rows;
+    }
+
+    function collectGam3iaPeopleRows(g) {
+      const seen = new Set();
+      const rows = [];
+      (g.members || []).forEach(m => {
+        const saved = m.personId ? state.savedPeople.find(p => p.id === m.personId) : null;
+        const id = saved ? saved.id : (m.personId || "");
+        const name = saved ? saved.name : String(m.name || "").trim();
+        if (!id && !name) return;
+        const key = id || normalizeNameKey(name);
+        if (seen.has(key)) return;
+        seen.add(key);
+        rows.push([id, name]);
+      });
+      return rows;
+    }
+
     function exportPeopleToExcel() {
       if (!Array.isArray(state.savedPeople) || state.savedPeople.length === 0) return;
-      const rows = [
-        ["#", "المعرف (ID)", "الاسم"],
-        ...state.savedPeople.map((p, idx) => [idx + 1, p.id, p.name])
-      ];
-      downloadXlsx([{ name: "الأشخاص", rows }], "قائمة_الأشخاص.xlsx");
+      downloadXlsx([
+        {
+          name: "meta",
+          rows: metaSheetRows([
+            ["backupKind", "people"],
+            ["version", BACKUP_VERSION]
+          ])
+        },
+        {
+          name: "people",
+          rows: sheetWithLabels(
+            ["id", "name"],
+            ["المعرف", "الاسم"],
+            state.savedPeople.map(p => [p.id, p.name])
+          )
+        }
+      ], "قائمة_الأشخاص.xlsx");
     }
 
     function exportActiveGam3iaToExcel() {
       const g = getActiveGam3ia();
       if (!g) return;
-      const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
-      const baseAmount = getRoundBaseInstallment(g);
-
-      const settingsRows = [
-        ["اسم الجمعية", g.title],
-        ["معرف الجمعية", g.id],
-        ["قيمة قسط الدور", baseAmount],
-        ["عدد الأدوار", totalPlaces],
-        ["نوع الفترة", unitLabel(g.periodUnit)],
-        ["تاريخ البداية", g.startDate],
-        ["الفترة الحالية", g.activePeriod]
-      ];
-
-      const agg = getAggregatedMembersForPeriod(g, g.activePeriod);
-      const personSummaryRows = [
-        [
-          "معرف الشخص",
-          "الاسم",
-          "أدوار القبض وتفاصيلها",
-          `إجمالي الدفع في فترة ${g.activePeriod}`,
-          `استلام في فترة ${g.activePeriod}`,
-          "إجمالي الاستلام في الجمعية",
-          "ملخص الفترات المدفوعة"
-        ],
-        ...agg.map(row => [
-          row.personId || row.key,
-          row.name,
-          row.roundBreakdowns.map(rb => `دور ${rb.roundNum}: ${rb.recvAmt}`).join(" | "),
-          row.totalPayPerPeriod,
-          row.periodReceiveAmount,
-          row.totalReceiveAcrossGam3ia,
-          row.paidSummary
-        ])
-      ];
-
-      const roundsRows = [
-        [
-          "رقم الدور",
-          "تاريخ الفترة",
-          "إجمالي قبض الدور",
-          "مجموع الأقساط الموزعة",
-          "المشاركون في الدور (الاسم - القسط - النسبة - الاستلام)"
-        ]
-      ];
-      for (let r = 1; r <= totalPlaces; r++) {
-        const rMembers = getRoundMembers(g, r);
-        const pot = getRoundPotAmount(g, r);
-        const sumPay = getRoundTotalPay(g, r);
-        const detailStr = rMembers.map(m => {
-          const pay = getMemberPayAmount(g, m);
-          const pct = formatRatioPercent(getMemberPayoutShareRatio(g, m));
-          const recv = getMemberReceiveAmount(g, m);
-          return `${m.name}: دفع ${pay} (${pct}) / استلام ${recv}`;
-        }).join(" | ");
-        roundsRows.push([
-          r,
-          getPeriodDateText(g.startDate, r, g.periodUnit),
-          pot,
-          sumPay,
-          detailStr || "لا يوجد مشاركون"
-        ]);
-      }
-
-      const periodHeader = ["معرف العضو", "معرف الشخص", "الاسم", "دور القبض", "قسط الدفع", "حصة الاستلام"];
-      for (let p = 1; p <= totalPlaces; p++) {
-        periodHeader.push(`فترة ${p} دفع`);
-        periodHeader.push(`فترة ${p} استلام`);
-      }
-
-      const detailRows = [
-        periodHeader,
-        ...getSortedMembers(g).map(m => {
-          const row = [
-            m.id,
-            m.personId || "",
-            m.name,
-            Number(m.payoutRound),
-            getMemberPayAmount(g, m),
-            getMemberReceiveAmount(g, m)
-          ];
-          for (let p = 1; p <= totalPlaces; p++) {
-            row.push(getPaymentRecord(g, p, m.id) ? "مدفوع" : "لم يدفع");
-            row.push(getReceiptRecord(g, p, m.id) ? "مستلم" : "-");
-          }
-          return row;
-        })
-      ];
-
+      const settings = state.userSettings || {};
       const safeFile = (g.title || "جمعية").replace(/[\\/:*?"<>|]/g, "_");
       downloadXlsx([
-        { name: "ملخص الأشخاص", rows: personSummaryRows },
-        { name: "الأدوار", rows: roundsRows },
-        { name: "تفاصيل الأعضاء والفترات", rows: detailRows },
-        { name: "إعدادات الجمعية", rows: settingsRows }
-      ], `${safeFile}_تفاصيل.xlsx`);
+        {
+          name: "meta",
+          rows: metaSheetRows([
+            ["backupKind", "gam3ia"],
+            ["version", BACKUP_VERSION],
+            ["id", g.id],
+            ["title", g.title || ""],
+            ["amountPerPeriod", getRoundBaseInstallment(g)],
+            ["totalPlaces", Math.max(1, Number(g.totalPlaces || 1))],
+            ["periodUnit", g.periodUnit || "month"],
+            ["startDate", g.startDate || ""],
+            ["activePeriod", Math.max(1, Number(g.activePeriod || 1))],
+            ["recipientNoPay", boolText(settings.recipientNoPay)],
+            ["deductRecipientShare", boolText(settings.deductRecipientShare)],
+            ["showSummaryCol", boolText(settings.showSummaryCol)]
+          ])
+        },
+        {
+          name: "members",
+          rows: sheetWithLabels(
+            ["id", "personId", "name", "payoutRound", "payAmount"],
+            ["معرف العضو", "معرف الشخص", "الاسم", "دور القبض", "قسط الدفع"],
+            getSortedMembers(g).map(m => [
+              m.id,
+              m.personId || "",
+              m.name || "",
+              Number(m.payoutRound) || 1,
+              getMemberPayAmount(g, m)
+            ])
+          )
+        },
+        {
+          name: "payments",
+          rows: sheetWithLabels(
+            ["period", "memberId", "paidAt"],
+            ["الدور", "معرف العضو", "وقت الدفع"],
+            collectPaymentRows(g)
+          )
+        },
+        {
+          name: "receipts",
+          rows: sheetWithLabels(
+            ["period", "memberId", "receivedAt"],
+            ["الدور", "معرف العضو", "وقت الاستلام"],
+            collectReceiptRows(g)
+          )
+        },
+        {
+          name: "people",
+          rows: sheetWithLabels(
+            ["id", "name"],
+            ["المعرف", "الاسم"],
+            collectGam3iaPeopleRows(g)
+          )
+        }
+      ], `${safeFile}_نسخة.xlsx`);
+    }
+
+    function xmlElements(parent, name) {
+      if (!parent || !parent.getElementsByTagNameNS) return [];
+      return [...parent.getElementsByTagNameNS("*", name)];
+    }
+
+    function cellRefToCol(ref) {
+      const match = String(ref || "").match(/^([A-Z]+)/i);
+      if (!match) return 0;
+      let n = 0;
+      const letters = match[1].toUpperCase();
+      for (let i = 0; i < letters.length; i++) {
+        n = n * 26 + (letters.charCodeAt(i) - 64);
+      }
+      return n - 1;
+    }
+
+    function parseSharedStrings(xml) {
+      const doc = new DOMParser().parseFromString(xml, "application/xml");
+      return xmlElements(doc, "si").map(si =>
+        xmlElements(si, "t").map(node => node.textContent || "").join("")
+      );
+    }
+
+    function cellValue(cell, sharedStrings) {
+      const kind = cell.getAttribute("t") || "n";
+      if (kind === "inlineStr") {
+        return xmlElements(cell, "t").map(node => node.textContent || "").join("");
+      }
+      const rawNode = xmlElements(cell, "v")[0];
+      const raw = rawNode ? rawNode.textContent || "" : "";
+      if (kind === "s") {
+        const idx = Number(raw);
+        return sharedStrings[idx] ?? "";
+      }
+      if (kind === "b") return raw === "1" ? "true" : "false";
+      if (kind === "str") return raw;
+      if (raw === "") return "";
+      const num = Number(raw);
+      return Number.isFinite(num) ? num : raw;
+    }
+
+    function parseSheetRows(xml, sharedStrings) {
+      const doc = new DOMParser().parseFromString(xml, "application/xml");
+      const rows = [];
+      xmlElements(doc, "row").forEach(rowEl => {
+        const rIdx = Number(rowEl.getAttribute("r") || 0);
+        const row = [];
+        xmlElements(rowEl, "c").forEach(cell => {
+          const col = cellRefToCol(cell.getAttribute("r") || "");
+          while (row.length <= col) row.push("");
+          row[col] = cellValue(cell, sharedStrings);
+        });
+        if (rIdx > 0) {
+          while (rows.length < rIdx - 1) rows.push([]);
+          rows[rIdx - 1] = row;
+        } else {
+          rows.push(row);
+        }
+      });
+      return rows;
+    }
+
+    async function inflateRaw(bytes) {
+      if (typeof DecompressionStream !== "function") {
+        throw new Error("inflate-unsupported");
+      }
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      const buf = await new Response(stream).arrayBuffer();
+      return new Uint8Array(buf);
+    }
+
+    async function unzipEntries(buffer) {
+      const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      let eocd = -1;
+      const min = Math.max(0, bytes.length - 22 - 65535);
+      for (let i = bytes.length - 22; i >= min; i--) {
+        if (view.getUint32(i, true) === 0x06054b50) {
+          eocd = i;
+          break;
+        }
+      }
+      if (eocd < 0) throw new Error("bad-zip");
+      const entryCount = view.getUint16(eocd + 10, true);
+      const cdOffset = view.getUint32(eocd + 16, true);
+      if (cdOffset >= bytes.length) throw new Error("bad-zip");
+      const files = [];
+      let cursor = cdOffset;
+      for (let n = 0; n < entryCount; n++) {
+        if (cursor + 46 > bytes.length || view.getUint32(cursor, true) !== 0x02014b50) {
+          throw new Error("bad-zip");
+        }
+        const method = view.getUint16(cursor + 10, true);
+        const compSize = view.getUint32(cursor + 20, true);
+        const nameLen = view.getUint16(cursor + 28, true);
+        const extraLen = view.getUint16(cursor + 30, true);
+        const commentLen = view.getUint16(cursor + 32, true);
+        const localOff = view.getUint32(cursor + 42, true);
+        const name = new TextDecoder("utf-8").decode(bytes.subarray(cursor + 46, cursor + 46 + nameLen));
+        if (localOff + 30 > bytes.length || view.getUint32(localOff, true) !== 0x04034b50) {
+          throw new Error("bad-zip");
+        }
+        const localNameLen = view.getUint16(localOff + 26, true);
+        const localExtraLen = view.getUint16(localOff + 28, true);
+        const dataStart = localOff + 30 + localNameLen + localExtraLen;
+        const compressed = bytes.subarray(dataStart, dataStart + compSize);
+        let data;
+        if (method === 0) data = compressed;
+        else if (method === 8) data = await inflateRaw(compressed);
+        else throw new Error("zip-method");
+        files.push({ name, data });
+        cursor += 46 + nameLen + extraLen + commentLen;
+      }
+      return files;
+    }
+
+    function resolveSheetTarget(target) {
+      let path = String(target || "").replace(/\\/g, "/").replace(/^\//, "");
+      if (!path) return "";
+      if (path.startsWith("xl/")) return path;
+      if (path.startsWith("../")) path = path.replace(/^(\.\.\/)+/, "");
+      if (path.startsWith("xl/")) return path;
+      return `xl/${path.replace(/^\.\//, "")}`;
+    }
+
+    async function readXlsxSheets(arrayBuffer) {
+      const files = await unzipEntries(arrayBuffer);
+      const byName = new Map(files.map(file => [file.name.replace(/^\/+/, ""), file]));
+      const decoder = new TextDecoder("utf-8");
+      const textOf = (path) => {
+        const file = byName.get(String(path || "").replace(/^\/+/, ""));
+        return file ? decoder.decode(file.data) : "";
+      };
+      const workbookXml = textOf("xl/workbook.xml");
+      if (!workbookXml) throw new Error("bad-xlsx");
+      const wbDoc = new DOMParser().parseFromString(workbookXml, "application/xml");
+      const relsDoc = new DOMParser().parseFromString(textOf("xl/_rels/workbook.xml.rels"), "application/xml");
+      const rels = new Map();
+      xmlElements(relsDoc, "Relationship").forEach(rel => {
+        rels.set(rel.getAttribute("Id"), rel.getAttribute("Target"));
+      });
+      const sharedXml = textOf("xl/sharedStrings.xml");
+      const sharedStrings = sharedXml ? parseSharedStrings(sharedXml) : [];
+      const sheets = {};
+      xmlElements(wbDoc, "sheet").forEach(sheet => {
+        const name = sheet.getAttribute("name") || "";
+        const ridAttr = [...sheet.attributes].find(attr => attr.localName === "id");
+        const target = resolveSheetTarget(ridAttr ? rels.get(ridAttr.value) : "");
+        const xml = target ? textOf(target) : "";
+        sheets[name] = xml ? parseSheetRows(xml, sharedStrings) : [];
+      });
+      return sheets;
+    }
+
+    function rowsToRecords(rows) {
+      if (!Array.isArray(rows) || rows.length === 0) return [];
+      const keys = (rows[0] || []).map(key => String(key || "").trim());
+      const records = [];
+      for (let i = 2; i < rows.length; i++) {
+        const row = rows[i] || [];
+        if (row.every(cell => cell === "" || cell == null)) continue;
+        const rec = {};
+        let hasValue = false;
+        keys.forEach((key, idx) => {
+          if (!key) return;
+          const value = row[idx] ?? "";
+          rec[key] = value;
+          if (value !== "" && value != null) hasValue = true;
+        });
+        if (hasValue) records.push(rec);
+      }
+      return records;
+    }
+
+    function metaToMap(rows) {
+      const map = {};
+      rowsToRecords(rows).forEach(rec => {
+        const key = String(rec.key || "").trim();
+        if (key) map[key] = rec.value;
+      });
+      return map;
+    }
+
+    function parseBool(value) {
+      if (typeof value === "boolean") return value;
+      const text = String(value).trim().toLowerCase();
+      return text === "true" || text === "1" || text === "yes";
+    }
+
+    function isSupportedBackup(meta, kind) {
+      return String(meta.backupKind || "") === kind && Number(meta.version) === BACKUP_VERSION;
+    }
+
+    function renamePersonEverywhere(person, nextName) {
+      person.name = nextName;
+      state.gam3iat.forEach(g => {
+        (g.members || []).forEach(m => {
+          if (m.personId === person.id) m.name = nextName;
+        });
+      });
+    }
+
+    function mergeImportedPeople(records) {
+      const skipped = [];
+      const idMap = new Map();
+      records.forEach(rec => {
+        const importedId = String(rec.id || "").trim();
+        const name = String(rec.name || "").trim();
+        if (!importedId && !name) return;
+        if (!name) {
+          skipped.push(importedId);
+          return;
+        }
+        const byId = importedId ? state.savedPeople.find(p => p.id === importedId) : null;
+        const byName = state.savedPeople.find(p => normalizeNameKey(p.name) === normalizeNameKey(name));
+        if (byId) {
+          if (normalizeNameKey(byId.name) !== normalizeNameKey(name)) {
+            if (byName && byName.id !== byId.id) {
+              skipped.push(name);
+            } else {
+              renamePersonEverywhere(byId, name);
+            }
+          }
+          idMap.set(importedId, byId.id);
+          return;
+        }
+        if (byName) {
+          if (importedId) idMap.set(importedId, byName.id);
+          return;
+        }
+        const created = createPersonRecord(name, importedId || null);
+        state.savedPeople.push(created);
+        idMap.set(importedId || created.id, created.id);
+      });
+      return { skipped, idMap };
+    }
+
+    function settingsFromMeta(meta) {
+      const raw = { ...state.userSettings };
+      if (meta.recipientNoPay !== undefined && meta.recipientNoPay !== "") {
+        raw.recipientNoPay = parseBool(meta.recipientNoPay);
+      }
+      if (meta.deductRecipientShare !== undefined && meta.deductRecipientShare !== "") {
+        raw.deductRecipientShare = parseBool(meta.deductRecipientShare);
+      }
+      if (meta.showSummaryCol !== undefined && meta.showSummaryCol !== "") {
+        raw.showSummaryCol = parseBool(meta.showSummaryCol);
+      }
+      return normalizeUserSettings(raw);
+    }
+
+    function periodKey(value) {
+      const num = Number(value);
+      return Number.isFinite(num) ? String(num) : String(value || "").trim();
+    }
+
+    function buildGam3iaFromBackup(meta, members, payments, receipts, idMap) {
+      const periodUnit = ["month", "week", "day"].includes(String(meta.periodUnit))
+        ? String(meta.periodUnit)
+        : "month";
+      const totalPlaces = Math.max(1, Math.min(60, Number(meta.totalPlaces) || 1));
+      let activePeriod = Math.max(1, Number(meta.activePeriod) || 1);
+      if (activePeriod > totalPlaces) activePeriod = 1;
+      const g = {
+        id: String(meta.id || "").trim() || crypto.randomUUID(),
+        title: String(meta.title || "").trim() || "جمعية",
+        amountPerPeriod: Math.max(1, Number(meta.amountPerPeriod) || 1000),
+        totalPlaces,
+        periodUnit,
+        startDate: String(meta.startDate || "").trim() || new Date().toISOString().slice(0, 10),
+        activePeriod,
+        members: [],
+        payments: {},
+        receipts: {}
+      };
+
+      members.forEach(rec => {
+        const name = String(rec.name || "").trim();
+        let personId = String(rec.personId || "").trim();
+        if (!name && !personId && !rec.id) return;
+        if (personId && idMap.has(personId)) personId = idMap.get(personId);
+        let localPerson = personId ? state.savedPeople.find(p => p.id === personId) : null;
+        if (!localPerson && name) {
+          localPerson = state.savedPeople.find(p => normalizeNameKey(p.name) === normalizeNameKey(name));
+        }
+        if (!localPerson && name) {
+          localPerson = createPersonRecord(name, personId || null);
+          state.savedPeople.push(localPerson);
+        }
+        g.members.push({
+          id: String(rec.id || "").trim() || crypto.randomUUID(),
+          personId: localPerson ? localPerson.id : (personId || null),
+          name: localPerson ? localPerson.name : name,
+          payoutRound: Math.max(1, Number(rec.payoutRound) || 1),
+          payAmount: Math.max(0, Number(rec.payAmount) || 0)
+        });
+      });
+
+      payments.forEach(rec => {
+        const period = periodKey(rec.period);
+        const memberId = String(rec.memberId || "").trim();
+        if (!period || !memberId) return;
+        if (!g.payments[period]) g.payments[period] = {};
+        g.payments[period][memberId] = { paidAt: String(rec.paidAt || "") };
+      });
+
+      receipts.forEach(rec => {
+        const period = periodKey(rec.period);
+        const memberId = String(rec.memberId || "").trim();
+        if (!period || !memberId) return;
+        if (!g.receipts[period]) g.receipts[period] = { byMember: {} };
+        if (!g.receipts[period].byMember) g.receipts[period].byMember = {};
+        g.receipts[period].byMember[memberId] = { receivedAt: String(rec.receivedAt || "") };
+      });
+
+      return g;
+    }
+
+    function importReadError() {
+      showNoticeModal(
+        "تعذر الاستيراد",
+        "تعذر قراءة ملف Excel. تأكد أنه نسخة احتياطية من هذا التطبيق."
+      );
+    }
+
+    function unsupportedBackupNotice(expected) {
+      const message = expected === "people"
+        ? "هذا الملف ليس نسخة احتياطية للأشخاص. استخدم ملف «نسخ احتياطي» من هذا التطبيق."
+        : "هذا الملف ليس نسخة احتياطية للجمعية. استخدم ملف «نسخ احتياطي» من هذا التطبيق.";
+      showNoticeModal("ملف غير مدعوم", message);
+    }
+
+    async function handlePeopleImportFile(file) {
+      let sheets;
+      try {
+        sheets = await readXlsxSheets(await file.arrayBuffer());
+      } catch {
+        importReadError();
+        return;
+      }
+      const meta = metaToMap(sheets.meta || []);
+      if (!isSupportedBackup(meta, "people")) {
+        unsupportedBackupNotice("people");
+        return;
+      }
+      const { skipped } = mergeImportedPeople(rowsToRecords(sheets.people || []));
+      saveState();
+      render();
+      const extra = skipped.length
+        ? ` تم تخطي ${skipped.length} اسم متعارض: ${skipped.join("، ")}.`
+        : "";
+      showNoticeModal("تم الاستيراد", `تم استيراد قائمة الأشخاص.${extra}`);
+    }
+
+    function applyGam3iaBackup(sheets, meta) {
+      const { skipped, idMap } = mergeImportedPeople(rowsToRecords(sheets.people || []));
+      const built = buildGam3iaFromBackup(
+        meta,
+        rowsToRecords(sheets.members || []),
+        rowsToRecords(sheets.payments || []),
+        rowsToRecords(sheets.receipts || []),
+        idMap
+      );
+      const idx = state.gam3iat.findIndex(item => item.id === built.id);
+      if (idx >= 0) state.gam3iat[idx] = built;
+      else state.gam3iat.push(built);
+      state.activeGam3iaId = built.id;
+      state.userSettings = settingsFromMeta(meta);
+      saveState();
+      render();
+      const extra = skipped.length
+        ? ` تم تخطي ${skipped.length} اسم متعارض: ${skipped.join("، ")}.`
+        : "";
+      showNoticeModal("تم الاستيراد", `تم استيراد «${built.title}».${extra}`);
+    }
+
+    async function handleGam3iaImportFile(file) {
+      let sheets;
+      try {
+        sheets = await readXlsxSheets(await file.arrayBuffer());
+      } catch {
+        importReadError();
+        return;
+      }
+      const meta = metaToMap(sheets.meta || []);
+      if (!isSupportedBackup(meta, "gam3ia")) {
+        unsupportedBackupNotice("gam3ia");
+        return;
+      }
+      const settingsNote = "سيتم تطبيق إعدادات الحساب المحفوظة في الملف: من لا يدفع في دور قبضه، وخصم حصة المستلم، وعمود الملخص.";
+      const title = String(meta.title || "").trim() || "جمعية";
+      const existing = state.gam3iat.find(item => item.id === String(meta.id || "").trim());
+      if (existing) {
+        showConfirmModal(
+          "استبدال الجمعية",
+          `الجمعية «${existing.title}» موجودة على هذا الجهاز. استبدالها بهذه النسخة؟ الجمعيات الأخرى لن تُمس. ${settingsNote}`,
+          () => applyGam3iaBackup(sheets, meta)
+        );
+        return;
+      }
+      showConfirmModal(
+        "استيراد الجمعية",
+        `إضافة «${title}» من النسخة الاحتياطية؟ ${settingsNote}`,
+        () => applyGam3iaBackup(sheets, meta)
+      );
     }
 
     function escapeHtml(str) {
@@ -2346,7 +2804,7 @@
         openGam3iaSettingsBtn.disabled = true;
         exportGam3iaExcelBtn.disabled = true;
         openDeleteGam3iaModalBtn.disabled = true;
-        periodSelect.innerHTML = `<option value="1">لا توجد فترات</option>`;
+        periodSelect.innerHTML = `<option value="1">لا توجد أدوار</option>`;
         periodSelect.disabled = true;
 
         document.getElementById("gam3iaSummary").textContent = "لا توجد جمعيات حالياً. اضغط على (+ جديدة) لإنشاء جمعية.";
@@ -2357,7 +2815,7 @@
           <div class="stat"><div class="label">مستلمو الدور</div><div class="value">—</div></div>
         `;
         document.getElementById("periodTitle").textContent = "قائمة الأعضاء";
-        document.getElementById("periodDetails").textContent = "أنشئ جمعية جديدة أولاً لعرض الفترات والأعضاء.";
+        document.getElementById("periodDetails").textContent = "أنشئ جمعية جديدة أولاً لعرض الأدوار والأعضاء.";
         thead.innerHTML = "";
         tbody.innerHTML = "";
         mobileList.innerHTML = `<div class="muted" style="font-size: 0.88rem;">لا توجد جمعيات حالياً.</div>`;
@@ -2434,7 +2892,7 @@
           <div class="value">${formatMoney(potAmount)}</div>
         </div>
         <div class="stat">
-          <div class="label">المحصّل (فترة ${g.activePeriod})</div>
+          <div class="label">المحصّل (دور ${g.activePeriod})</div>
           <div class="value">${formatMoney(paidAmount)}</div>
         </div>
         <div class="stat">
@@ -2448,12 +2906,12 @@
         const pRecipients = getRoundMembers(g, p);
         const ownerLabel = pRecipients.length > 0 ? `دور ${pRecipients.map(r => r.name).join("، ")}` : "دور غير محدد";
         const dateText = getPeriodDateText(g.startDate, p, g.periodUnit);
-        return `<option value="${p}" ${p === g.activePeriod ? "selected" : ""}>فترة ${p} • ${dateText} • ${escapeHtml(ownerLabel)}</option>`;
+        return `<option value="${p}" ${p === g.activePeriod ? "selected" : ""}>دور ${p} • ${dateText} • ${escapeHtml(ownerLabel)}</option>`;
       }).join("");
 
       const activeDateText = getPeriodDateText(g.startDate, g.activePeriod, g.periodUnit);
       document.getElementById("periodTitle").textContent =
-        `${g.title} — دور/فترة ${g.activePeriod} • ${activeDateText}${recipients.length > 0 ? ` • يستلم: ${recipientNames}` : ""}`;
+        `${g.title} — دور ${g.activePeriod} • ${activeDateText}${recipients.length > 0 ? ` • يستلم: ${recipientNames}` : ""}`;
       document.getElementById("periodDetails").textContent =
         recipients.length > 0
           ? `إجمالي ما يُعطى في هذا الدور: ${recipients.map(r => `${r.name} (${formatMoney(r.periodReceiveAmount)})`).join(" • ")}`
@@ -2464,8 +2922,8 @@
           <tr>
             <th>أدوار القبض وتفاصيلها</th>
             <th>الشخص (إجمالي الدفع والاستلام)</th>
-            <th>الفترات المدفوعة</th>
-            <th>حالة فترة ${g.activePeriod}</th>
+            <th>الأدوار المدفوعة</th>
+            <th>حالة دور ${g.activePeriod}</th>
             <th>الإجراءات</th>
           </tr>
         `;
@@ -2497,7 +2955,7 @@
               <div style="min-width: 0;">
                 <strong>${escapeHtml(row.name)}</strong>
                 <div class="meta-line">${escapeHtml(roundsDetailText)}</div>
-                <div class="meta-line">تحصيل في فترة ${g.activePeriod}: <strong>${formatMoney(row.totalPayPerPeriod)}</strong> • إجمالي استلامه: <strong>${formatMoney(row.totalReceiveAcrossGam3ia)}</strong></div>
+                <div class="meta-line">تحصيل في دور ${g.activePeriod}: <strong>${formatMoney(row.totalPayPerPeriod)}</strong> • إجمالي استلامه: <strong>${formatMoney(row.totalReceiveAcrossGam3ia)}</strong></div>
                 ${row.isRecipientInPeriod ? `<div class="meta-line">يستلم في هذا الدور: <strong>${formatMoney(row.periodReceiveAmount)}</strong></div>` : ""}
               </div>
               <div class="member-card-badges">
@@ -2509,7 +2967,7 @@
 
             ${showSummaryCol ? `
               <div>
-                <div class="meta-line" style="margin-top: 0; margin-bottom: 3px;">الفترات المدفوعة:</div>
+                <div class="meta-line" style="margin-top: 0; margin-bottom: 3px;">الأدوار المدفوعة:</div>
                 <span class="periods-strip">${escapeHtml(row.paidSummary)}</span>
               </div>
             ` : ""}
@@ -2551,12 +3009,12 @@
             </td>
             <td>
               <strong>${escapeHtml(row.name)}</strong>
-              <div class="meta-line">تحصيل فترة ${g.activePeriod}: <strong>${formatMoney(row.totalPayPerPeriod)}</strong> • إجمالي الاستلام: <strong>${formatMoney(row.totalReceiveAcrossGam3ia)}</strong></div>
+              <div class="meta-line">تحصيل دور ${g.activePeriod}: <strong>${formatMoney(row.totalPayPerPeriod)}</strong> • إجمالي الاستلام: <strong>${formatMoney(row.totalReceiveAcrossGam3ia)}</strong></div>
               ${row.isRecipientInPeriod ? `<div class="meta-line">استلام هذا الدور: <strong>${formatMoney(row.periodReceiveAmount)}</strong></div>` : ""}
             </td>
             ${showSummaryCol ? `
               <td>
-                <span class="periods-strip" title="الفترات المدفوعة">${escapeHtml(row.paidSummary)}</span>
+                <span class="periods-strip" title="الأدوار المدفوعة">${escapeHtml(row.paidSummary)}</span>
               </td>
             ` : ""}
             <td>
@@ -2612,6 +3070,20 @@
 
     document.getElementById("exportPeopleExcelBtn").addEventListener("click", exportPeopleToExcel);
     document.getElementById("exportGam3iaExcelBtn").addEventListener("click", exportActiveGam3iaToExcel);
+
+    function bindExcelImport(buttonId, inputId, handler) {
+      const button = document.getElementById(buttonId);
+      const input = document.getElementById(inputId);
+      button.addEventListener("click", () => input.click());
+      input.addEventListener("change", () => {
+        const file = input.files && input.files[0];
+        input.value = "";
+        if (file) handler(file);
+      });
+    }
+
+    bindExcelImport("importPeopleExcelBtn", "importPeopleExcelInput", handlePeopleImportFile);
+    bindExcelImport("importGam3iaExcelBtn", "importGam3iaExcelInput", handleGam3iaImportFile);
 
     document.getElementById("tabGam3iatBtn").addEventListener("click", () => switchTab("gam3iat"));
     document.getElementById("tabPeopleBtn").addEventListener("click", () => switchTab("people"));
