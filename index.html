@@ -454,6 +454,11 @@
       background: var(--th-bg);
     }
 
+    #settingsMembersList .member-manage-item {
+      margin-top: 0;
+      background: var(--card);
+    }
+
     @media (min-width: 520px) {
       .member-manage-item {
         flex-direction: row;
@@ -869,7 +874,7 @@
     </div>
   </div>
 
-  <!-- Modal 1: إعدادات الجمعية وتقسيم الأدوار وتبديل/نقل/حذف الأعضاء -->
+  <!-- Modal 1: إعدادات الجمعية وتقسيم الأدوار وتبديل/حذف الأعضاء -->
   <div class="modal-backdrop" id="gam3iaSettingsModal" role="dialog" aria-modal="true" aria-labelledby="gam3iaSettingsTitle">
     <div class="modal-box">
       <div class="modal-header">
@@ -923,9 +928,9 @@
       </div>
 
       <div class="manage-members-box">
-        <h3 style="margin: 0 0 4px; font-size: 0.95rem;">تبديل ونقل وحذف الأعضاء</h3>
-        <div class="sub">يمكنك تبديل دور عضو مع شخص آخر، أو نقله إلى دور محدد مع إزاحة الباقي، أو حذفه.</div>
-        <div id="settingsMembersList"></div>
+        <h3 style="margin: 0 0 4px; font-size: 0.95rem;">تبديل وحذف الأعضاء</h3>
+        <div class="sub">الأعضاء مجمّعون حسب الدور. يمكنك تبديل حصة عضو مع حصة في دور آخر، أو حذف تلك الحصة.</div>
+        <div class="rounds-builder-list" id="settingsMembersList"></div>
       </div>
     </div>
   </div>
@@ -1025,28 +1030,6 @@
     </div>
   </div>
 
-  <!-- Modal 7: نقل عضو إلى دور محدد وإزاحة الباقي -->
-  <div class="modal-backdrop confirm-layer" id="shiftMemberModal" role="dialog" aria-modal="true" aria-labelledby="shiftMemberTitle">
-    <div class="modal-box" style="max-width: 440px;">
-      <div class="modal-header">
-        <h2 id="shiftMemberTitle">↕️ نقل إلى دور وإزاحة الباقي</h2>
-        <button type="button" class="close-btn" data-close-modal="shiftMemberModal" aria-label="إغلاق">✕</button>
-      </div>
-      <p class="sub" id="shiftSourceInfo" style="margin-top: 0;"></p>
-      <div>
-        <label for="shiftTargetRoundSelect">اختر رقم الدور الجديد</label>
-        <select id="shiftTargetRoundSelect"></select>
-      </div>
-      <p class="sub" style="margin-top: 8px; margin-bottom: 0;">
-        سيتم نقل العضو إلى الدور المختار وإزاحة بقية الأعضاء تلقائياً.
-      </p>
-      <div class="modal-actions-row">
-        <button type="button" class="primary" id="confirmShiftBtn" style="flex: 1;">تأكيد النقل والإزاحة</button>
-        <button type="button" data-close-modal="shiftMemberModal">إلغاء</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Modal 8: تعديل اسم شخص محفوظ -->
   <div class="modal-backdrop confirm-layer" id="editPersonModal" role="dialog" aria-modal="true" aria-labelledby="editPersonTitle">
     <div class="modal-box" style="max-width: 420px;">
@@ -1102,7 +1085,6 @@
 
     let pendingConfirmAction = null;
     let activeSwapSourceId = null;
-    let activeShiftSourceId = null;
     let activeEditPersonId = null;
     let activeTab = "gam3iat";
 
@@ -1291,7 +1273,6 @@
       if (el) el.classList.remove("open");
       if (id === "confirmModal") pendingConfirmAction = null;
       if (id === "swapMemberModal") activeSwapSourceId = null;
-      if (id === "shiftMemberModal") activeShiftSourceId = null;
       if (id === "editPersonModal") activeEditPersonId = null;
     }
 
@@ -1643,46 +1624,47 @@
         `قيمة قسط الدور: ${formatMoney(baseRoundAmount)} • المتاح في دور ${roundNum}: ${formatMoney(remaining)} • نسبة هذا القسط: ${formatRatioPercent(ratio)}`;
     }
 
+    function refreshSettingsDraftIfOpen() {
+      const modal = document.getElementById("gam3iaSettingsModal");
+      if (!modal || !modal.classList.contains("open")) return;
+      buildSettingsDraftFromActiveGam3ia();
+      renderSettingsRounds();
+    }
+
+    function getSwapTargets(g, source) {
+      const sourceRound = Number(source.payoutRound);
+      return getSortedMembers(g).filter(m => m.id !== source.id && Number(m.payoutRound) !== sourceRound);
+    }
+
     function openSwapModal(sourceId) {
       const g = getActiveGam3ia();
       if (!g) return;
       const source = g.members.find(m => m.id === sourceId);
-      const others = getSortedMembers(g).filter(m => m.id !== sourceId);
-      if (!source || others.length === 0) {
-        showNoticeModal("تعذر التبديل", "لا يوجد عضو آخر متاح للتبديل معه.");
+      if (!source) return;
+      const others = getSwapTargets(g, source);
+      if (others.length === 0) {
+        showNoticeModal("تعذر التبديل", "لا يوجد عضو في دور آخر متاح للتبديل معه.");
         return;
       }
       activeSwapSourceId = sourceId;
       document.getElementById("swapSourceInfo").textContent =
         `العضو الحالي: ${source.name} (دور ${source.payoutRound})`;
 
+      const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
       const select = document.getElementById("swapTargetSelect");
-      select.innerHTML = others.map(o =>
-        `<option value="${o.id}">${escapeHtml(o.name)} — دور ${o.payoutRound}</option>`
-      ).join("");
+      const groups = [];
+      for (let r = 1; r <= totalPlaces; r++) {
+        if (r === Number(source.payoutRound)) continue;
+        const roundMembers = getRoundMembers(g, r);
+        if (roundMembers.length === 0) continue;
+        const options = roundMembers.map(o =>
+          `<option value="${o.id}">${escapeHtml(o.name)} — دور ${o.payoutRound}</option>`
+        ).join("");
+        groups.push(`<optgroup label="دور ${r}">${options}</optgroup>`);
+      }
+      select.innerHTML = groups.join("");
 
       openModal("swapMemberModal");
-    }
-
-    function openShiftModal(sourceId) {
-      const g = getActiveGam3ia();
-      if (!g) return;
-      const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
-      const source = g.members.find(m => m.id === sourceId);
-      if (!source) return;
-
-      activeShiftSourceId = sourceId;
-      document.getElementById("shiftSourceInfo").textContent =
-        `العضو الحالي: ${source.name} (دور ${source.payoutRound})`;
-
-      const maxRound = Math.max(totalPlaces, g.members.length);
-      const select = document.getElementById("shiftTargetRoundSelect");
-      select.innerHTML = Array.from({ length: maxRound }, (_, i) => {
-        const r = i + 1;
-        return `<option value="${r}" ${r === Number(source.payoutRound) ? "selected" : ""}>دور ${r} (${getPeriodDateText(g.startDate, r, g.periodUnit)})</option>`;
-      }).join("");
-
-      openModal("shiftMemberModal");
     }
 
     function executeSwap(sourceId, targetId) {
@@ -1710,33 +1692,7 @@
 
       saveState();
       render();
-    }
-
-    function executeShift(sourceId, newRound) {
-      const g = getActiveGam3ia();
-      if (!g) return;
-      const ordered = getSortedMembers(g);
-      const idx = ordered.findIndex(m => m.id === sourceId);
-      if (idx === -1) return;
-
-      const clone = ordered.map(m => ({ ...m }));
-      const [moved] = clone.splice(idx, 1);
-      const clampedPos = Math.max(0, Math.min(clone.length, Number(newRound) - 1));
-      clone.splice(clampedPos, 0, moved);
-      clone.forEach((m, i) => {
-        m.payoutRound = i + 1;
-      });
-
-      const baseAmount = getRoundBaseInstallment(g);
-      const exceeded = clone.some(m => getMemberPayAmount(g, m) > baseAmount + EPSILON);
-      if (exceeded) {
-        showNoticeModal("تجاوز 100% من قيمة الدور", "لا يمكن إتمام النقل لأن قسط أحد الأعضاء يتجاوز قيمة قسط الدور.");
-        return;
-      }
-
-      g.members = clone;
-      saveState();
-      render();
+      refreshSettingsDraftIfOpen();
     }
 
     function requestRemoveMember(memberId) {
@@ -1759,8 +1715,56 @@
           });
           saveState();
           render();
+          refreshSettingsDraftIfOpen();
         }
       );
+    }
+
+    function renderSettingsMembersList(g) {
+      const settingsMembersList = document.getElementById("settingsMembersList");
+      if (!settingsMembersList) return;
+      const members = Array.isArray(g.members) ? g.members : [];
+      if (members.length === 0) {
+        settingsMembersList.innerHTML = `<div class="muted" style="font-size: 0.85rem;">لا يوجد أعضاء في هذه الجمعية.</div>`;
+        return;
+      }
+
+      const totalPlaces = Math.max(1, Number(g.totalPlaces || 1));
+      settingsMembersList.innerHTML = Array.from({ length: totalPlaces }, (_, i) => {
+        const roundNum = i + 1;
+        const roundMembers = getRoundMembers(g, roundNum);
+        const dateText = getPeriodDateText(g.startDate, roundNum, g.periodUnit);
+        const canSwap = members.some(m => Number(m.payoutRound) !== roundNum);
+        const rowsHtml = roundMembers.length === 0
+          ? `<div class="muted" style="font-size: 0.85rem;">لا يوجد أشخاص في هذا الدور.</div>`
+          : roundMembers.map(m => {
+              const sharePctText = formatRatioPercent(getMemberPayoutShareRatio(g, m));
+              return `
+                <div class="member-manage-item">
+                  <div style="min-width: 0;">
+                    <strong>${escapeHtml(m.name)}</strong>
+                    <div class="meta-line">قسط ${formatMoney(getMemberPayAmount(g, m))} (${sharePctText}) • استلام ${formatMoney(getMemberReceiveAmount(g, m))}</div>
+                  </div>
+                  <div class="member-manage-actions">
+                    <button type="button" class="sm" ${canSwap ? "" : "disabled"} onclick="window.__openSwap('${m.id}')">تبديل</button>
+                    <button type="button" class="sm danger" onclick="window.__removeMember('${m.id}')">حذف</button>
+                  </div>
+                </div>
+              `;
+            }).join("");
+
+        return `
+          <div class="round-config-card">
+            <div class="round-config-header">
+              <div>
+                <strong>دور ${roundNum}</strong>
+                <span class="sub"> • ${dateText}</span>
+              </div>
+            </div>
+            ${rowsHtml}
+          </div>
+        `;
+      }).join("");
     }
 
     let settingsDraftRounds = [];
@@ -2858,28 +2862,7 @@
       document.getElementById("periodUnitInput").value = g.periodUnit;
       document.getElementById("startDateInput").value = g.startDate;
 
-      const sorted = getSortedMembers(g);
-      const settingsMembersList = document.getElementById("settingsMembersList");
-      if (sorted.length === 0) {
-        settingsMembersList.innerHTML = `<div class="muted" style="margin-top: 8px; font-size: 0.85rem;">لا يوجد أعضاء في هذه الجمعية.</div>`;
-      } else {
-        settingsMembersList.innerHTML = sorted.map(m => {
-          const sharePctText = formatRatioPercent(getMemberPayoutShareRatio(g, m));
-          return `
-            <div class="member-manage-item">
-              <div style="min-width: 0;">
-                <strong>${escapeHtml(m.name)}</strong>
-                <div class="meta-line">دور ${m.payoutRound} • قسط ${formatMoney(getMemberPayAmount(g, m))} (${sharePctText}) • استلام ${formatMoney(getMemberReceiveAmount(g, m))}</div>
-              </div>
-              <div class="member-manage-actions">
-                <button type="button" class="sm" ${sorted.length < 2 ? "disabled" : ""} onclick="window.__openSwap('${m.id}')">تبديل</button>
-                <button type="button" class="sm" onclick="window.__openShift('${m.id}')">نقل</button>
-                <button type="button" class="sm danger" onclick="window.__removeMember('${m.id}')">حذف</button>
-              </div>
-            </div>
-          `;
-        }).join("");
-      }
+      renderSettingsMembersList(g);
 
       const savedSelect = document.getElementById("savedPersonSelect");
       const uniquePeople = [...state.savedPeople].sort((a, b) => a.name.localeCompare(b.name, "ar"));
@@ -3078,7 +3061,6 @@
 
     window.__removeMember = requestRemoveMember;
     window.__openSwap = openSwapModal;
-    window.__openShift = openShiftModal;
 
     document.getElementById("exportPeopleExcelBtn").addEventListener("click", exportPeopleToExcel);
     document.getElementById("exportGam3iaExcelBtn").addEventListener("click", exportActiveGam3iaToExcel);
@@ -3147,25 +3129,6 @@
         () => {
           executeSwap(sourceId, targetId);
           closeModal("swapMemberModal");
-        }
-      );
-    });
-
-    document.getElementById("confirmShiftBtn").addEventListener("click", () => {
-      const sourceId = activeShiftSourceId;
-      const newRound = Number(document.getElementById("shiftTargetRoundSelect").value);
-      if (!sourceId || !newRound) return;
-      const g = getActiveGam3ia();
-      if (!g) return;
-      const s = g.members.find(m => m.id === sourceId);
-      if (!s) return;
-
-      showConfirmModal(
-        "تأكيد النقل وإزاحة الأدوار",
-        `نقل "${s.name}" إلى دور ${newRound} وإزاحة باقي الأعضاء تلقائياً؟`,
-        () => {
-          executeShift(sourceId, newRound);
-          closeModal("shiftMemberModal");
         }
       );
     });
