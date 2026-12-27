@@ -266,6 +266,8 @@
     input[type="text"],
     input[type="number"],
     input[type="date"],
+    input[type="url"],
+    input[type="password"],
     select {
       width: 100%;
       padding: 8px 10px;
@@ -817,6 +819,46 @@
       color: var(--text);
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
     }
+
+    .sync-panel {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      gap: 10px;
+    }
+
+    .sync-panel h3 {
+      margin: 0;
+      font-size: 0.95rem;
+    }
+
+    .sync-status {
+      font-size: 0.8rem;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+
+    .sync-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .sync-conflict-box {
+      display: grid;
+      gap: 8px;
+      margin: 0 0 12px;
+      font-size: 0.86rem;
+    }
+
+    .sync-conflict-side {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--th-bg);
+      overflow-wrap: anywhere;
+    }
   </style>
 </head>
 <body>
@@ -829,6 +871,7 @@
       </div>
     </div>
     <div class="header-btns">
+      <button type="button" class="sm" id="syncStatusBtn">مزامنة</button>
       <button type="button" class="sm" id="openGeneralSettingsBtn">⚙️ إعدادات</button>
       <button type="button" class="sm" id="themeToggleBtn">🌙 ليلي</button>
     </div>
@@ -1092,8 +1135,30 @@
         </label>
 
         <p class="sub" style="margin-top: 8px;">
-          هذه الإعدادات خاصة بك وتُحفظ تلقائياً على جميع الجمعيات.
+          عمود الملخص خاص بهذا الجهاز. إعدادات احتساب المستلم تُزامَن لأنها تغيّر المبالغ.
         </p>
+
+        <div class="sync-panel">
+          <h3>مزامنة شخصين</h3>
+          <p class="sub" style="margin: 0;">
+            الصق رابط تطبيق Google Apps Script ومفتاح المزامنة نفسه على الجهازين. التحصيل يُحفظ فوراً على الجهاز ثم تُرسل التغييرات فقط حتى لا يمسح شخص عمل الآخر.
+          </p>
+          <div>
+            <label for="syncUrlInput">رابط تطبيق المزامنة</label>
+            <input id="syncUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
+          </div>
+          <div>
+            <label for="syncKeyInput">مفتاح المزامنة المشترك</label>
+            <input id="syncKeyInput" type="password" placeholder="نفس المفتاح على الجهازين" autocomplete="off" />
+          </div>
+          <div class="sync-status" id="syncStatusText">المزامنة غير مفعّلة.</div>
+          <div class="sync-actions">
+            <button type="button" class="primary" id="syncNowBtn">مزامنة الآن</button>
+            <button type="button" id="syncSaveConfigBtn">حفظ بيانات الربط</button>
+            <button type="button" id="syncUploadBtn">رفع بيانات هذا الجهاز</button>
+            <button type="button" id="syncDownloadBtn">تنزيل من السحابة</button>
+          </div>
+        </div>
 
         <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
           <span class="sub">إدارة البيانات المحلية</span>
@@ -1170,6 +1235,41 @@
       </div>
       <p id="noticeModalMessage" style="margin: 0 0 14px;"></p>
       <button type="button" class="primary" data-close-modal="noticeModal" style="width: 100%;">حسناً</button>
+    </div>
+  </div>
+
+  <!-- Modal: تعارض المزامنة -->
+  <div class="modal-backdrop confirm-layer" id="syncConflictModal" role="dialog" aria-modal="true" aria-labelledby="syncConflictTitle">
+    <div class="modal-box" style="max-width: 460px;">
+      <div class="modal-header">
+        <h2 id="syncConflictTitle">تعارض في المزامنة</h2>
+        <button type="button" class="close-btn" data-close-modal="syncConflictModal" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="sync-conflict-box">
+        <p id="syncConflictMessage" style="margin: 0;"></p>
+        <div class="sync-conflict-side" id="syncConflictLocal"></div>
+        <div class="sync-conflict-side" id="syncConflictRemote"></div>
+      </div>
+      <div class="modal-actions-row">
+        <button type="button" class="primary" id="syncKeepMineBtn" style="flex: 1;">الاحتفاظ بتعديلي</button>
+        <button type="button" id="syncKeepTheirsBtn" style="flex: 1;">اعتماد تعديل الطرف الآخر</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: بدء المزامنة -->
+  <div class="modal-backdrop confirm-layer" id="syncBootstrapModal" role="dialog" aria-modal="true" aria-labelledby="syncBootstrapTitle">
+    <div class="modal-box" style="max-width: 460px;">
+      <div class="modal-header">
+        <h2 id="syncBootstrapTitle">بدء المزامنة</h2>
+        <button type="button" class="close-btn" data-close-modal="syncBootstrapModal" aria-label="إغلاق">✕</button>
+      </div>
+      <p id="syncBootstrapMessage" style="margin: 0 0 14px;"></p>
+      <div class="modal-actions-row">
+        <button type="button" class="primary" id="syncBootstrapUploadBtn" style="flex: 1;">رفع هذا الجهاز</button>
+        <button type="button" id="syncBootstrapDownloadBtn" style="flex: 1;">تنزيل السحابة</button>
+        <button type="button" id="syncBootstrapMergeBtn" style="flex: 1;">دمج حسب المعرّف</button>
+      </div>
     </div>
   </div>
 
@@ -1380,6 +1480,7 @@
 
     function saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      onLocalStateSaved();
     }
 
     function openModal(id) {
@@ -1394,6 +1495,7 @@
       if (id === "partialAmountModal") pendingPartialAction = null;
       if (id === "swapMemberModal") activeSwapSourceId = null;
       if (id === "editPersonModal") activeEditPersonId = null;
+      if (id === "syncConflictModal") activeSyncConflict = null;
     }
 
     function applyTheme(theme) {
@@ -2062,6 +2164,7 @@
       deductInput.disabled = recipientNoPay;
       deductInput.checked = deductRecipientShare;
       deductRow.classList.toggle("disabled-setting", recipientNoPay);
+      updateSyncSettingsUI();
     }
 
     function updateAddMemberQuotaUI() {
@@ -3520,6 +3623,957 @@
         }
       );
     });
+
+    /* ---------------- Two-person record sync ---------------- */
+    const SYNC_URL_KEY = "app_sync_url";
+    const SYNC_SECRET_KEY = "app_sync_key";
+    const SYNC_OUTBOX_KEY = "app_sync_outbox_json";
+    const SYNC_CURSOR_KEY = "app_sync_cursor";
+    const SYNC_VERSIONS_KEY = "app_sync_versions_json";
+    const SYNC_BOOTSTRAP_KEY = "app_sync_bootstrapped";
+    const SYNC_LAST_AT_KEY = "app_sync_last_at";
+
+    let syncApplyingRemote = false;
+    let syncInFlight = false;
+    let syncTimer = null;
+    let lastSharedSnapshot = null;
+    let pendingSyncConflicts = [];
+    let activeSyncConflict = null;
+    let lastRemoteSnapshot = null;
+
+    function syncClone(value) {
+      return JSON.parse(JSON.stringify(value ?? null));
+    }
+
+    function readJsonStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        return JSON.parse(raw);
+      } catch {
+        return fallback;
+      }
+    }
+
+    function getSyncUrl() {
+      return String(localStorage.getItem(SYNC_URL_KEY) || "").trim();
+    }
+
+    function getSyncSecret() {
+      return String(localStorage.getItem(SYNC_SECRET_KEY) || "").trim();
+    }
+
+    function isSyncConfigured() {
+      return Boolean(getSyncUrl() && getSyncSecret());
+    }
+
+    function isSyncBootstrapped() {
+      return localStorage.getItem(SYNC_BOOTSTRAP_KEY) === "1";
+    }
+
+    function loadOutbox() {
+      const items = readJsonStorage(SYNC_OUTBOX_KEY, []);
+      return Array.isArray(items) ? items : [];
+    }
+
+    function saveOutbox(items) {
+      localStorage.setItem(SYNC_OUTBOX_KEY, JSON.stringify(items));
+    }
+
+    function loadVersions() {
+      const versions = readJsonStorage(SYNC_VERSIONS_KEY, {});
+      return versions && typeof versions === "object" ? versions : {};
+    }
+
+    function saveVersions(versions) {
+      localStorage.setItem(SYNC_VERSIONS_KEY, JSON.stringify(versions));
+    }
+
+    function getRecordVersion(recordId) {
+      const versions = loadVersions();
+      const version = Number(versions[recordId]);
+      return Number.isFinite(version) ? version : 0;
+    }
+
+    function setRecordVersion(recordId, version) {
+      const versions = loadVersions();
+      versions[recordId] = Number(version) || 0;
+      saveVersions(versions);
+    }
+
+    function getSyncCursor() {
+      const cursor = Number(localStorage.getItem(SYNC_CURSOR_KEY) || 0);
+      return Number.isFinite(cursor) ? cursor : 0;
+    }
+
+    function setSyncCursor(cursor) {
+      localStorage.setItem(SYNC_CURSOR_KEY, String(Number(cursor) || 0));
+    }
+
+    function recordsEqual(a, b) {
+      return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    }
+
+    function extractSharedRecords(appState) {
+      const records = {};
+      const settings = appState.userSettings || {};
+      records.settings = {
+        recipientNoPay: Boolean(settings.recipientNoPay),
+        deductRecipientShare: Boolean(!settings.recipientNoPay && settings.deductRecipientShare)
+      };
+
+      (appState.savedPeople || []).forEach(person => {
+        if (!person || !person.id) return;
+        records[`person:${person.id}`] = {
+          id: person.id,
+          name: String(person.name || "").trim()
+        };
+      });
+
+      (appState.gam3iat || []).forEach(g => {
+        if (!g || !g.id) return;
+        records[`gam3ia:${g.id}`] = {
+          id: g.id,
+          title: String(g.title || "").trim() || "جمعية",
+          amountPerPeriod: Number(g.amountPerPeriod) || 1000,
+          totalPlaces: Math.max(1, Number(g.totalPlaces) || 1),
+          periodUnit: g.periodUnit || "month",
+          startDate: g.startDate || ""
+        };
+
+        (g.members || []).forEach(member => {
+          if (!member || !member.id) return;
+          records[`member:${g.id}:${member.id}`] = {
+            gam3iaId: g.id,
+            id: member.id,
+            personId: member.personId || null,
+            name: String(member.name || "").trim(),
+            payoutRound: Number(member.payoutRound) || 1,
+            payAmount: Math.max(0, Number(member.payAmount) || 0)
+          };
+        });
+
+        Object.keys(g.payments || {}).forEach(period => {
+          const bucket = g.payments[period] || {};
+          Object.keys(bucket).forEach(memberId => {
+            if (!memberId || !bucket[memberId]) return;
+            records[`pay:${g.id}:${period}:${memberId}`] = syncClone(bucket[memberId]);
+          });
+        });
+
+        Object.keys(g.receipts || {}).forEach(period => {
+          const rec = g.receipts[period];
+          if (!rec) return;
+          if (rec.byMember && typeof rec.byMember === "object") {
+            Object.keys(rec.byMember).forEach(memberId => {
+              if (!memberId || !rec.byMember[memberId]) return;
+              records[`recv:${g.id}:${period}:${memberId}`] = syncClone(rec.byMember[memberId]);
+            });
+          } else if (rec.memberId) {
+            records[`recv:${g.id}:${period}:${rec.memberId}`] = {
+              receivedAt: rec.receivedAt || ""
+            };
+          }
+        });
+      });
+
+      return records;
+    }
+
+    function localHasSharedData(appState = state) {
+      return (appState.savedPeople || []).length > 0 || (appState.gam3iat || []).length > 0;
+    }
+
+    function parseRecordId(recordId) {
+      const parts = String(recordId || "").split(":");
+      return {
+        kind: parts[0] || "",
+        a: parts[1] || "",
+        b: parts[2] || "",
+        c: parts[3] || ""
+      };
+    }
+
+    function recordSortWeight(recordId) {
+      const kind = parseRecordId(recordId).kind;
+      if (kind === "settings") return 0;
+      if (kind === "person") return 1;
+      if (kind === "gam3ia") return 2;
+      if (kind === "member") return 3;
+      if (kind === "pay" || kind === "recv") return 4;
+      return 5;
+    }
+
+    function ensureGam3iaShell(gam3iaId, seed = {}) {
+      let g = state.gam3iat.find(item => item.id === gam3iaId);
+      if (g) return g;
+      g = {
+        id: gam3iaId,
+        title: seed.title || "جمعية",
+        amountPerPeriod: Number(seed.amountPerPeriod) || 1000,
+        totalPlaces: Math.max(1, Number(seed.totalPlaces) || 1),
+        periodUnit: seed.periodUnit || "month",
+        startDate: seed.startDate || new Date().toISOString().slice(0, 10),
+        activePeriod: 1,
+        members: [],
+        payments: {},
+        receipts: {}
+      };
+      state.gam3iat.push(g);
+      return g;
+    }
+
+    function applySharedRecord(recordId, value, deleted) {
+      const parsed = parseRecordId(recordId);
+
+      if (parsed.kind === "settings") {
+        if (!deleted && value) {
+          state.userSettings.recipientNoPay = Boolean(value.recipientNoPay);
+          state.userSettings.deductRecipientShare = Boolean(!value.recipientNoPay && value.deductRecipientShare);
+        }
+        return;
+      }
+
+      if (parsed.kind === "person") {
+        const personId = parsed.a;
+        if (deleted) {
+          state.savedPeople = state.savedPeople.filter(person => person.id !== personId);
+          return;
+        }
+        const name = String(value?.name || "").trim();
+        const existing = state.savedPeople.find(person => person.id === personId);
+        if (existing) existing.name = name || existing.name;
+        else state.savedPeople.push({ id: personId, name: name || "شخص" });
+        state.gam3iat.forEach(g => {
+          (g.members || []).forEach(member => {
+            if (member.personId === personId && name) member.name = name;
+          });
+        });
+        return;
+      }
+
+      if (parsed.kind === "gam3ia") {
+        const gam3iaId = parsed.a;
+        if (deleted) {
+          state.gam3iat = state.gam3iat.filter(g => g.id !== gam3iaId);
+          if (state.activeGam3iaId === gam3iaId) {
+            state.activeGam3iaId = state.gam3iat[0]?.id || null;
+          }
+          return;
+        }
+        const g = ensureGam3iaShell(gam3iaId, value || {});
+        const localPeriod = g.activePeriod;
+        g.title = String(value?.title || g.title || "جمعية");
+        g.amountPerPeriod = Math.max(1, Number(value?.amountPerPeriod) || g.amountPerPeriod || 1000);
+        g.totalPlaces = Math.max(1, Math.min(60, Number(value?.totalPlaces) || g.totalPlaces || 1));
+        g.periodUnit = ["month", "week", "day"].includes(value?.periodUnit) ? value.periodUnit : (g.periodUnit || "month");
+        g.startDate = String(value?.startDate || g.startDate || "");
+        g.activePeriod = Math.max(1, Math.min(g.totalPlaces, Number(localPeriod) || 1));
+        return;
+      }
+
+      if (parsed.kind === "member") {
+        const g = ensureGam3iaShell(parsed.a);
+        if (deleted) {
+          g.members = g.members.filter(member => member.id !== parsed.b);
+          Object.keys(g.payments || {}).forEach(period => {
+            if (g.payments[period]) delete g.payments[period][parsed.b];
+          });
+          Object.keys(g.receipts || {}).forEach(period => {
+            if (g.receipts[period]?.byMember) delete g.receipts[period].byMember[parsed.b];
+          });
+          return;
+        }
+        const nextMember = {
+          id: parsed.b,
+          personId: value?.personId || null,
+          name: String(value?.name || "").trim(),
+          payoutRound: Math.max(1, Number(value?.payoutRound) || 1),
+          payAmount: Math.max(0, Number(value?.payAmount) || 0)
+        };
+        const idx = g.members.findIndex(member => member.id === parsed.b);
+        if (idx >= 0) g.members[idx] = nextMember;
+        else g.members.push(nextMember);
+        return;
+      }
+
+      if (parsed.kind === "pay") {
+        const g = ensureGam3iaShell(parsed.a);
+        const period = parsed.b;
+        const memberId = parsed.c;
+        if (!g.payments[period]) g.payments[period] = {};
+        if (deleted) delete g.payments[period][memberId];
+        else g.payments[period][memberId] = syncClone(value || {});
+        return;
+      }
+
+      if (parsed.kind === "recv") {
+        const g = ensureGam3iaShell(parsed.a);
+        const period = parsed.b;
+        const memberId = parsed.c;
+        if (!g.receipts[period]) g.receipts[period] = { byMember: {} };
+        if (!g.receipts[period].byMember) g.receipts[period].byMember = {};
+        if (deleted) delete g.receipts[period].byMember[memberId];
+        else g.receipts[period].byMember[memberId] = syncClone(value || {});
+      }
+    }
+
+    function persistRemoteState() {
+      syncApplyingRemote = true;
+      saveState();
+      syncApplyingRemote = false;
+      lastSharedSnapshot = extractSharedRecords(state);
+      render();
+      syncGeneralSettingsUI();
+    }
+
+    function describeRecord(recordId, value, deleted) {
+      const parsed = parseRecordId(recordId);
+      if (deleted) {
+        if (parsed.kind === "person") return "حذف شخص";
+        if (parsed.kind === "gam3ia") return "حذف جمعية";
+        if (parsed.kind === "member") return "حذف حصة عضو";
+        if (parsed.kind === "pay") return `حذف دفعة دور ${parsed.b}`;
+        if (parsed.kind === "recv") return `حذف استلام دور ${parsed.b}`;
+        return "حذف سجل";
+      }
+      if (parsed.kind === "settings") {
+        return `إعدادات الاحتساب: المستلم لا يدفع = ${value?.recipientNoPay ? "نعم" : "لا"}، خصم الحصة = ${value?.deductRecipientShare ? "نعم" : "لا"}`;
+      }
+      if (parsed.kind === "person") return `الشخص: ${value?.name || parsed.a}`;
+      if (parsed.kind === "gam3ia") return `الجمعية: ${value?.title || parsed.a}`;
+      if (parsed.kind === "member") return `العضو: ${value?.name || parsed.b} • دور ${value?.payoutRound || "?"}`;
+      if (parsed.kind === "pay") return `دفعة دور ${parsed.b}: ${value?.amount ?? "مسجلة"}`;
+      if (parsed.kind === "recv") return `استلام دور ${parsed.b}: ${value?.amount ?? "مسجل"}`;
+      return recordId;
+    }
+
+    function enqueueRecordChanges(changes) {
+      if (!changes.length) return;
+      const outbox = loadOutbox();
+      changes.forEach(change => {
+        const existing = outbox.find(item => item.recordId === change.recordId);
+        if (existing) {
+          existing.value = change.deleted ? null : syncClone(change.value);
+          existing.deleted = Boolean(change.deleted);
+          existing.opId = crypto.randomUUID();
+        } else {
+          outbox.push({
+            opId: crypto.randomUUID(),
+            recordId: change.recordId,
+            value: change.deleted ? null : syncClone(change.value),
+            deleted: Boolean(change.deleted),
+            baseVersion: getRecordVersion(change.recordId)
+          });
+        }
+      });
+      saveOutbox(outbox);
+    }
+
+    function diffSharedRecords(prev, next) {
+      const changes = [];
+      const ids = new Set([...Object.keys(prev || {}), ...Object.keys(next || {})]);
+      ids.forEach(recordId => {
+        const before = prev ? prev[recordId] : undefined;
+        const after = next ? next[recordId] : undefined;
+        if (before === undefined && after !== undefined) {
+          changes.push({ recordId, value: after, deleted: false });
+        } else if (before !== undefined && after === undefined) {
+          changes.push({ recordId, value: null, deleted: true });
+        } else if (!recordsEqual(before, after)) {
+          changes.push({ recordId, value: after, deleted: false });
+        }
+      });
+      return changes;
+    }
+
+    function onLocalStateSaved() {
+      const nextSnapshot = extractSharedRecords(state);
+      if (syncApplyingRemote || !isSyncBootstrapped()) {
+        lastSharedSnapshot = nextSnapshot;
+        updateSyncStatusUI();
+        return;
+      }
+      const changes = diffSharedRecords(lastSharedSnapshot || {}, nextSnapshot);
+      lastSharedSnapshot = nextSnapshot;
+      if (changes.length) {
+        enqueueRecordChanges(changes);
+        scheduleSync();
+      }
+      updateSyncStatusUI();
+    }
+
+    function formatSyncTime(iso) {
+      if (!iso) return "لم تتم بعد";
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) return "لم تتم بعد";
+      return date.toLocaleString("ar-EG");
+    }
+
+    function updateSyncStatusUI() {
+      const statusEl = document.getElementById("syncStatusText");
+      const headerBtn = document.getElementById("syncStatusBtn");
+      const pending = loadOutbox().length;
+      const online = navigator.onLine ? "متصل" : "غير متصل";
+      let text = "المزامنة غير مفعّلة.";
+      if (isSyncConfigured() && !isSyncBootstrapped()) {
+        text = `الربط محفوظ. يلزم رفع أو تنزيل البيانات أولاً. الحالة: ${online}.`;
+      } else if (isSyncConfigured()) {
+        text = `الحالة: ${online}. معلّق: ${pending}. آخر مزامنة: ${formatSyncTime(localStorage.getItem(SYNC_LAST_AT_KEY))}.`;
+        if (pendingSyncConflicts.length) text += ` تعارضات بانتظار الحل: ${pendingSyncConflicts.length}.`;
+      }
+      if (statusEl) statusEl.textContent = text;
+      if (headerBtn) {
+        headerBtn.textContent = pending > 0 ? `مزامنة (${pending})` : "مزامنة";
+      }
+    }
+
+    function updateSyncSettingsUI() {
+      const urlInput = document.getElementById("syncUrlInput");
+      const keyInput = document.getElementById("syncKeyInput");
+      if (urlInput && document.activeElement !== urlInput) urlInput.value = getSyncUrl();
+      if (keyInput && document.activeElement !== keyInput) keyInput.value = getSyncSecret();
+      updateSyncStatusUI();
+    }
+
+    function saveSyncConfigFromInputs({ quiet = false } = {}) {
+      const url = String(document.getElementById("syncUrlInput").value || "").trim();
+      const key = String(document.getElementById("syncKeyInput").value || "").trim();
+      if (!url || !key) {
+        if (!quiet) showNoticeModal("بيانات ناقصة", "أدخل رابط تطبيق المزامنة ومفتاح المزامنة المشترك.");
+        return false;
+      }
+      localStorage.setItem(SYNC_URL_KEY, url);
+      localStorage.setItem(SYNC_SECRET_KEY, key);
+      updateSyncStatusUI();
+      return true;
+    }
+
+    function ensureSyncConfigFromInputs() {
+      const url = String(document.getElementById("syncUrlInput").value || "").trim();
+      const key = String(document.getElementById("syncKeyInput").value || "").trim();
+      if (url && key) return saveSyncConfigFromInputs({ quiet: true });
+      if (isSyncConfigured()) return true;
+      showNoticeModal("بيانات ناقصة", "أدخل رابط تطبيق المزامنة ومفتاح المزامنة المشترك.");
+      return false;
+    }
+
+    function scheduleSync() {
+      if (!isSyncConfigured() || !isSyncBootstrapped()) return;
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        runSync();
+      }, 700);
+    }
+
+    async function syncRequest(method, payload) {
+      const url = getSyncUrl();
+      const key = getSyncSecret();
+      if (!url || !key) throw new Error("missing-config");
+
+      let response;
+      if (method === "GET") {
+        const join = url.includes("?") ? "&" : "?";
+        const since = payload?.since ?? getSyncCursor();
+        const full = payload?.full ? "&full=1" : "";
+        response = await fetch(`${url}${join}key=${encodeURIComponent(key)}&since=${encodeURIComponent(since)}${full}`, {
+          method: "GET",
+          redirect: "follow"
+        });
+      } else {
+        response = await fetch(url, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ key, ...payload })
+        });
+      }
+
+      const text = await response.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error("bad-response");
+      }
+      if (!data || data.ok === false) {
+        throw new Error(data?.error || "sync-failed");
+      }
+      return data;
+    }
+
+    function normalizeRemoteRecord(record) {
+      if (!record || !record.id) return null;
+      let value = record.value;
+      if (value == null && record.json != null) {
+        try {
+          value = typeof record.json === "string" ? JSON.parse(record.json) : record.json;
+        } catch {
+          value = null;
+        }
+      }
+      return {
+        id: String(record.id),
+        value: record.deleted ? null : value,
+        deleted: Boolean(record.deleted),
+        version: Number(record.version) || 0,
+        updatedAt: record.updatedAt || "",
+        seq: Number(record.seq) || 0
+      };
+    }
+
+    function queueConflict(conflict) {
+      if (pendingSyncConflicts.some(item => item.recordId === conflict.recordId)) {
+        pendingSyncConflicts = pendingSyncConflicts.map(item => item.recordId === conflict.recordId ? conflict : item);
+      } else {
+        pendingSyncConflicts.push(conflict);
+      }
+    }
+
+    function showNextSyncConflict() {
+      if (activeSyncConflict || pendingSyncConflicts.length === 0) return;
+      activeSyncConflict = pendingSyncConflicts[0];
+      const localText = describeRecord(activeSyncConflict.recordId, activeSyncConflict.localValue, activeSyncConflict.localDeleted);
+      const remoteText = describeRecord(activeSyncConflict.recordId, activeSyncConflict.remoteValue, activeSyncConflict.remoteDeleted);
+      document.getElementById("syncConflictMessage").textContent =
+        "عدّل شخصان السجل نفسه. لن يتم استبدال أي طرف تلقائياً. اختر النسخة التي تريد الإبقاء عليها.";
+      document.getElementById("syncConflictLocal").textContent = `تعديلك: ${localText}`;
+      document.getElementById("syncConflictRemote").textContent = `الطرف الآخر: ${remoteText}`;
+      openModal("syncConflictModal");
+    }
+
+    function resolveActiveConflict(keepMine) {
+      const conflict = activeSyncConflict;
+      if (!conflict) return;
+      pendingSyncConflicts = pendingSyncConflicts.filter(item => item.recordId !== conflict.recordId);
+      activeSyncConflict = null;
+      closeModal("syncConflictModal");
+
+      if (keepMine) {
+        const outbox = loadOutbox();
+        const existing = outbox.find(item => item.recordId === conflict.recordId);
+        const nextOp = {
+          opId: crypto.randomUUID(),
+          recordId: conflict.recordId,
+          value: conflict.localDeleted ? null : syncClone(conflict.localValue),
+          deleted: Boolean(conflict.localDeleted),
+          baseVersion: Number(conflict.remoteVersion) || 0
+        };
+        if (existing) Object.assign(existing, nextOp);
+        else outbox.push(nextOp);
+        saveOutbox(outbox);
+        setRecordVersion(conflict.recordId, Number(conflict.remoteVersion) || 0);
+      } else {
+        applySharedRecord(conflict.recordId, conflict.remoteValue, conflict.remoteDeleted);
+        setRecordVersion(conflict.recordId, Number(conflict.remoteVersion) || 0);
+        saveOutbox(loadOutbox().filter(item => item.recordId !== conflict.recordId));
+        persistRemoteState();
+      }
+
+      updateSyncStatusUI();
+      if (pendingSyncConflicts.length) showNextSyncConflict();
+      else scheduleSync();
+    }
+
+    async function pushOutbox() {
+      const outbox = loadOutbox();
+      if (!outbox.length) return;
+      const data = await syncRequest("POST", { action: "ops", ops: outbox });
+      const results = Array.isArray(data.results) ? data.results : [];
+      let nextOutbox = loadOutbox();
+
+      results.forEach(result => {
+        const opId = result.opId;
+        const sent = outbox.find(item => item.opId === opId);
+        if (!sent) return;
+        const current = nextOutbox.find(item => item.recordId === sent.recordId);
+
+        if (result.status === "conflict") {
+          const remote = normalizeRemoteRecord(result.record) || {
+            id: sent.recordId,
+            value: null,
+            deleted: true,
+            version: Number(result.version) || 0
+          };
+          queueConflict({
+            recordId: sent.recordId,
+            localValue: current ? current.value : sent.value,
+            localDeleted: current ? current.deleted : sent.deleted,
+            remoteValue: remote.value,
+            remoteDeleted: remote.deleted,
+            remoteVersion: remote.version
+          });
+          return;
+        }
+
+        if (result.status === "acked" || result.status === "duplicate") {
+          const remote = normalizeRemoteRecord(result.record);
+          if (remote) setRecordVersion(sent.recordId, remote.version);
+          if (current && current.opId === opId) {
+            nextOutbox = nextOutbox.filter(item => item.opId !== opId);
+          } else if (current && remote) {
+            current.baseVersion = remote.version;
+          }
+        }
+      });
+
+      saveOutbox(nextOutbox);
+      if (data.cursor != null) setSyncCursor(data.cursor);
+    }
+
+    function applyPulledRecords(records) {
+      const pendingIds = new Set(loadOutbox().map(item => item.recordId));
+      const conflictIds = new Set(pendingSyncConflicts.map(item => item.recordId));
+      const localRecords = extractSharedRecords(state);
+      let changed = false;
+
+      [...records]
+        .map(normalizeRemoteRecord)
+        .filter(Boolean)
+        .sort((a, b) => recordSortWeight(a.id) - recordSortWeight(b.id))
+        .forEach(remote => {
+          if (conflictIds.has(remote.id)) return;
+          if (pendingIds.has(remote.id)) {
+            const localOp = loadOutbox().find(item => item.recordId === remote.id);
+            const localValue = localOp?.deleted ? null : localOp?.value;
+            const remoteValue = remote.deleted ? null : remote.value;
+            if (!recordsEqual(localValue, remoteValue) || Boolean(localOp?.deleted) !== remote.deleted) {
+              queueConflict({
+                recordId: remote.id,
+                localValue: localOp?.value ?? localRecords[remote.id] ?? null,
+                localDeleted: Boolean(localOp?.deleted),
+                remoteValue: remote.value,
+                remoteDeleted: remote.deleted,
+                remoteVersion: remote.version
+              });
+            }
+            return;
+          }
+
+          const localValue = localRecords[remote.id];
+          const localDeleted = localValue === undefined;
+          if (remote.deleted) {
+            if (!localDeleted) {
+              applySharedRecord(remote.id, null, true);
+              changed = true;
+            }
+          } else if (!recordsEqual(localValue, remote.value)) {
+            applySharedRecord(remote.id, remote.value, false);
+            changed = true;
+          }
+          setRecordVersion(remote.id, remote.version);
+        });
+
+      if (changed) persistRemoteState();
+      else lastSharedSnapshot = extractSharedRecords(state);
+    }
+
+    async function fetchRemoteSnapshot(full = false) {
+      const data = await syncRequest("GET", { since: full ? 0 : getSyncCursor(), full });
+      const records = Array.isArray(data.records) ? data.records : [];
+      lastRemoteSnapshot = {
+        empty: Boolean(data.empty) || records.filter(record => !record.deleted).length === 0,
+        cursor: Number(data.cursor) || 0,
+        records: records.map(normalizeRemoteRecord).filter(Boolean)
+      };
+      return lastRemoteSnapshot;
+    }
+
+    async function pullChanges(full = false) {
+      const snapshot = await fetchRemoteSnapshot(full);
+      applyPulledRecords(snapshot.records);
+      setSyncCursor(snapshot.cursor);
+      return snapshot;
+    }
+
+    function replaceLocalWithRemote(records) {
+      const localShowSummary = Boolean(state.userSettings?.showSummaryCol);
+      const localActiveId = state.activeGam3iaId;
+      const localPeriods = {};
+      state.gam3iat.forEach(g => {
+        localPeriods[g.id] = g.activePeriod;
+      });
+
+      state = defaultState();
+      state.userSettings.showSummaryCol = localShowSummary;
+      const versions = {};
+      [...records]
+        .sort((a, b) => recordSortWeight(a.id) - recordSortWeight(b.id))
+        .forEach(record => {
+          applySharedRecord(record.id, record.value, record.deleted);
+          versions[record.id] = record.version;
+        });
+      saveVersions(versions);
+      state.gam3iat.forEach(g => {
+        if (localPeriods[g.id]) {
+          g.activePeriod = Math.max(1, Math.min(g.totalPlaces, Number(localPeriods[g.id]) || 1));
+        }
+      });
+      state.activeGam3iaId = state.gam3iat.some(g => g.id === localActiveId)
+        ? localActiveId
+        : (state.gam3iat[0]?.id || null);
+      saveOutbox([]);
+      pendingSyncConflicts = [];
+      persistRemoteState();
+    }
+
+    async function bootstrapUpload({ replaceRemote = false } = {}) {
+      const records = extractSharedRecords(state);
+      const payloadRecords = Object.keys(records).map(id => ({
+        id,
+        value: records[id],
+        deleted: false
+      }));
+      const data = await syncRequest("POST", {
+        action: replaceRemote ? "replace" : "bootstrap",
+        records: payloadRecords
+      });
+      const versions = {};
+      (data.records || []).forEach(record => {
+        const normalized = normalizeRemoteRecord(record);
+        if (normalized) versions[normalized.id] = normalized.version;
+      });
+      if (!Object.keys(versions).length) {
+        Object.keys(records).forEach(id => {
+          versions[id] = 1;
+        });
+      }
+      saveVersions(versions);
+      saveOutbox([]);
+      setSyncCursor(data.cursor || 0);
+      localStorage.setItem(SYNC_BOOTSTRAP_KEY, "1");
+      lastSharedSnapshot = extractSharedRecords(state);
+      localStorage.setItem(SYNC_LAST_AT_KEY, new Date().toISOString());
+      updateSyncStatusUI();
+    }
+
+    async function bootstrapDownload() {
+      const snapshot = await fetchRemoteSnapshot(true);
+      replaceLocalWithRemote(snapshot.records.filter(record => !record.deleted));
+      setSyncCursor(snapshot.cursor);
+      localStorage.setItem(SYNC_BOOTSTRAP_KEY, "1");
+      localStorage.setItem(SYNC_LAST_AT_KEY, new Date().toISOString());
+      updateSyncStatusUI();
+    }
+
+    async function bootstrapMerge() {
+      const snapshot = lastRemoteSnapshot || await fetchRemoteSnapshot(true);
+      const localRecords = extractSharedRecords(state);
+      const remoteMap = {};
+      snapshot.records.forEach(record => {
+        remoteMap[record.id] = record;
+      });
+
+      const versions = loadVersions();
+      const ids = new Set([...Object.keys(localRecords), ...Object.keys(remoteMap)]);
+      const localOnly = [];
+
+      [...ids].sort((a, b) => recordSortWeight(a) - recordSortWeight(b)).forEach(recordId => {
+        const localValue = localRecords[recordId];
+        const remote = remoteMap[recordId];
+        if (localValue !== undefined && !remote) {
+          localOnly.push({ recordId, value: localValue, deleted: false });
+          return;
+        }
+        if (localValue === undefined && remote) {
+          applySharedRecord(recordId, remote.value, remote.deleted);
+          versions[recordId] = remote.version;
+          return;
+        }
+        if (!remote) return;
+        const remoteValue = remote.deleted ? undefined : remote.value;
+        if (recordsEqual(localValue, remoteValue) && !remote.deleted) {
+          versions[recordId] = remote.version;
+          return;
+        }
+        queueConflict({
+          recordId,
+          localValue: localValue ?? null,
+          localDeleted: localValue === undefined,
+          remoteValue: remote.value,
+          remoteDeleted: remote.deleted,
+          remoteVersion: remote.version
+        });
+        versions[recordId] = remote.version;
+      });
+
+      saveVersions(versions);
+      persistRemoteState();
+      if (localOnly.length) enqueueRecordChanges(localOnly);
+      setSyncCursor(snapshot.cursor);
+      localStorage.setItem(SYNC_BOOTSTRAP_KEY, "1");
+      localStorage.setItem(SYNC_LAST_AT_KEY, new Date().toISOString());
+      updateSyncStatusUI();
+      showNextSyncConflict();
+      scheduleSync();
+    }
+
+    function openBootstrapChooser(message) {
+      document.getElementById("syncBootstrapMessage").textContent = message;
+      openModal("syncBootstrapModal");
+    }
+
+    async function inspectRemoteForBootstrap() {
+      return fetchRemoteSnapshot(true);
+    }
+
+    async function startBootstrapFlow(preferred) {
+      if (!ensureSyncConfigFromInputs()) return;
+      if (!navigator.onLine) {
+        showNoticeModal("لا يوجد اتصال", "اتصل بالإنترنت لإكمال بدء المزامنة.");
+        return;
+      }
+      try {
+        const snapshot = await inspectRemoteForBootstrap();
+        const remoteHasData = snapshot.records.some(record => !record.deleted);
+        const localHasData = localHasSharedData();
+
+        if (preferred === "upload") {
+          if (remoteHasData) {
+            showConfirmModal(
+              "استبدال بيانات السحابة",
+              "السحابة تحتوي بيانات بالفعل. رفع هذا الجهاز سيستبدل بيانات المزامنة الحالية. هل تريد المتابعة؟",
+              () => {
+                bootstrapUpload({ replaceRemote: true }).then(() => {
+                  showNoticeModal("تم الرفع", "تم رفع بيانات هذا الجهاز وأصبحت المزامنة جاهزة.");
+                }).catch(() => {
+                  showNoticeModal("تعذر الرفع", "تعذر رفع البيانات. تحقق من الرابط والمفتاح ونشر التطبيق.");
+                });
+              }
+            );
+            return;
+          }
+          await bootstrapUpload({ replaceRemote: false });
+          showNoticeModal("تم الرفع", "تم رفع بيانات هذا الجهاز وأصبحت المزامنة جاهزة.");
+          return;
+        }
+
+        if (preferred === "download") {
+          if (localHasData) {
+            showConfirmModal(
+              "استبدال بيانات هذا الجهاز",
+              "هذا الجهاز يحتوي بيانات. التنزيل سيستبدل الجمعيات والأشخاص والمدفوعات الحالية بنسخة السحابة. هل تريد المتابعة؟",
+              () => {
+                bootstrapDownload().then(() => {
+                  showNoticeModal("تم التنزيل", "تم تنزيل بيانات السحابة إلى هذا الجهاز.");
+                }).catch(() => {
+                  showNoticeModal("تعذر التنزيل", "تعذر تنزيل البيانات. تحقق من الرابط والمفتاح ونشر التطبيق.");
+                });
+              }
+            );
+            return;
+          }
+          await bootstrapDownload();
+          showNoticeModal("تم التنزيل", "تم تنزيل بيانات السحابة إلى هذا الجهاز.");
+          return;
+        }
+
+        if (!remoteHasData && localHasData) {
+          showConfirmModal(
+            "رفع البيانات الحالية",
+            "السحابة فارغة وهذا الجهاز يحتوي بيانات. هل تريد رفع بيانات هذا الجهاز لبدء المزامنة؟",
+            () => {
+              bootstrapUpload().then(() => {
+                showNoticeModal("تم الرفع", "تم رفع بيانات هذا الجهاز وأصبحت المزامنة جاهزة.");
+              }).catch(() => {
+                showNoticeModal("تعذر الرفع", "تعذر رفع البيانات. تحقق من الرابط والمفتاح ونشر التطبيق.");
+              });
+            }
+          );
+          return;
+        }
+
+        if (remoteHasData && !localHasData) {
+          await bootstrapDownload();
+          showNoticeModal("تم التنزيل", "تم تنزيل بيانات السحابة إلى هذا الجهاز.");
+          return;
+        }
+
+        if (!remoteHasData && !localHasData) {
+          await bootstrapUpload();
+          showNoticeModal("المزامنة جاهزة", "لا توجد بيانات بعد. يمكنك البدء في الإضافة وسيتم حفظ التغييرات.");
+          return;
+        }
+
+        openBootstrapChooser("هذا الجهاز والسحابة يحتويان بيانات. اختر رفع هذا الجهاز، أو تنزيل السحابة، أو الدمج حسب المعرّف. لن يتم الاستبدال دون اختيارك.");
+      } catch (error) {
+        showNoticeModal("تعذر بدء المزامنة", "تحقق من رابط التطبيق، والمفتاح، وأن التطبيق منشور للجميع.");
+      }
+    }
+
+    async function runSync({ manual = false } = {}) {
+      updateSyncStatusUI();
+      if (!isSyncConfigured()) {
+        if (manual) showNoticeModal("المزامنة غير مربوطة", "احفظ رابط تطبيق المزامنة والمفتاح أولاً.");
+        return;
+      }
+      if (!navigator.onLine) {
+        if (manual) showNoticeModal("لا يوجد اتصال", "التعديلات محفوظة على الجهاز وستُرسل عند عودة الاتصال.");
+        return;
+      }
+      if (!isSyncBootstrapped()) {
+        if (manual) await startBootstrapFlow();
+        return;
+      }
+      if (syncInFlight) return;
+      syncInFlight = true;
+      try {
+        await pushOutbox();
+        await pullChanges(false);
+        localStorage.setItem(SYNC_LAST_AT_KEY, new Date().toISOString());
+        if (manual && pendingSyncConflicts.length === 0 && loadOutbox().length === 0) {
+          showNoticeModal("تمت المزامنة", "تم إرسال التغييرات المحلية وجلب تحديثات الطرف الآخر.");
+        }
+      } catch {
+        if (manual) showNoticeModal("تعذرت المزامنة", "تعذر الاتصال بتطبيق المزامنة. التعديلات ما زالت محفوظة على الجهاز.");
+      } finally {
+        syncInFlight = false;
+        updateSyncStatusUI();
+        showNextSyncConflict();
+      }
+    }
+
+    lastSharedSnapshot = extractSharedRecords(state);
+    updateSyncStatusUI();
+
+    document.getElementById("syncStatusBtn").addEventListener("click", () => {
+      syncGeneralSettingsUI();
+      openModal("generalSettingsModal");
+    });
+    document.getElementById("syncSaveConfigBtn").addEventListener("click", () => {
+      if (saveSyncConfigFromInputs()) {
+        showNoticeModal("تم الحفظ", "تم حفظ رابط المزامنة والمفتاح على هذا الجهاز.");
+      }
+    });
+    document.getElementById("syncNowBtn").addEventListener("click", () => {
+      if (!ensureSyncConfigFromInputs()) return;
+      runSync({ manual: true });
+    });
+    document.getElementById("syncUploadBtn").addEventListener("click", () => startBootstrapFlow("upload"));
+    document.getElementById("syncDownloadBtn").addEventListener("click", () => startBootstrapFlow("download"));
+    document.getElementById("syncKeepMineBtn").addEventListener("click", () => resolveActiveConflict(true));
+    document.getElementById("syncKeepTheirsBtn").addEventListener("click", () => resolveActiveConflict(false));
+    document.getElementById("syncBootstrapUploadBtn").addEventListener("click", () => {
+      closeModal("syncBootstrapModal");
+      startBootstrapFlow("upload");
+    });
+    document.getElementById("syncBootstrapDownloadBtn").addEventListener("click", () => {
+      closeModal("syncBootstrapModal");
+      startBootstrapFlow("download");
+    });
+    document.getElementById("syncBootstrapMergeBtn").addEventListener("click", () => {
+      closeModal("syncBootstrapModal");
+      bootstrapMerge().catch(() => {
+        showNoticeModal("تعذر الدمج", "تعذر دمج البيانات. تحقق من الاتصال ثم أعد المحاولة.");
+      });
+    });
+
+    window.addEventListener("online", () => runSync());
+    window.addEventListener("focus", () => runSync());
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) runSync();
+    });
+    window.addEventListener("load", () => runSync());
 
     initTheme();
     render();
