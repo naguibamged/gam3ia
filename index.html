@@ -2778,7 +2778,7 @@
         return "—";
       }
       return row.roundBreakdowns
-        .map(rb => `دور ${rb.roundNum} (${formatMoney(rb.recvAmt)})`)
+        .map(rb => `دور ${rb.roundNum} (${formatMoney(rb.payAmt)})`)
         .join(" • ");
     }
 
