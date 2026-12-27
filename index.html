@@ -601,6 +601,7 @@
       }
       .table-wrap {
         display: block;
+        overflow: visible;
       }
     }
 
@@ -635,6 +636,101 @@
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
+    }
+
+    .split-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: stretch;
+      min-width: 0;
+    }
+
+    .split-btn.grow {
+      flex: 1;
+    }
+
+    .split-btn .split-main {
+      flex: 1;
+      border-start-end-radius: 0;
+      border-end-end-radius: 0;
+    }
+
+    .split-btn .split-caret {
+      min-width: 34px;
+      padding-inline: 8px;
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
+      border-inline-start: 0;
+    }
+
+    .split-btn.primary .split-main,
+    .split-btn.primary .split-caret {
+      background: linear-gradient(160deg, #3a3efe, #8f32fe);
+      border-color: #5b34fe;
+      color: #fff;
+    }
+
+    .split-btn.primary .split-main:hover:not(:disabled),
+    .split-btn.primary .split-caret:hover:not(:disabled) {
+      background: linear-gradient(160deg, #2a2ed4, #721fd4);
+    }
+
+    .split-menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      inset-inline-end: 0;
+      z-index: 30;
+      min-width: 148px;
+      padding: 4px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+    }
+
+    .split-menu[hidden] {
+      display: none;
+    }
+
+    .split-menu-item {
+      width: 100%;
+      justify-content: flex-start;
+      text-align: start;
+      border: 0;
+      background: transparent;
+      min-height: 34px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+    }
+
+    .split-menu-item.danger-text {
+      color: var(--danger);
+    }
+
+    .installment-list {
+      display: grid;
+      gap: 6px;
+      margin: 10px 0 12px;
+    }
+
+    .installment-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--th-bg);
+      font-size: 0.82rem;
+    }
+
+    .partial-summary {
+      display: grid;
+      gap: 4px;
+      margin: 0 0 10px;
+      font-size: 0.86rem;
     }
 
     .modal-backdrop {
@@ -1077,6 +1173,28 @@
     </div>
   </div>
 
+  <!-- Modal 9: دفع جزئي / استلام جزئي -->
+  <div class="modal-backdrop confirm-layer" id="partialAmountModal" role="dialog" aria-modal="true" aria-labelledby="partialAmountTitle">
+    <div class="modal-box" style="max-width: 440px;">
+      <div class="modal-header">
+        <h2 id="partialAmountTitle">دفعة جزئية</h2>
+        <button type="button" class="close-btn" data-close-modal="partialAmountModal" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="partial-summary" id="partialAmountSummary"></div>
+      <div class="installment-list" id="partialInstallmentList"></div>
+      <form id="partialAmountForm">
+        <div>
+          <label for="partialAmountInput" id="partialAmountLabel">المبلغ في هذه المرة</label>
+          <input id="partialAmountInput" type="number" min="0.01" step="0.01" required />
+        </div>
+        <div class="modal-actions-row">
+          <button type="submit" class="primary" style="flex: 1;">تسجيل المبلغ</button>
+          <button type="button" data-close-modal="partialAmountModal">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     const STORAGE_KEY = "gam3ia_periods_ar_v20";
     const LEGACY_KEYS = ["gam3ia_periods_ar_v19", "gam3ia_periods_ar_v18", "gam3ia_periods_ar_v17"];
@@ -1084,6 +1202,7 @@
     const EPSILON = 0.001;
 
     let pendingConfirmAction = null;
+    let pendingPartialAction = null;
     let activeSwapSourceId = null;
     let activeEditPersonId = null;
     let activeTab = "gam3iat";
@@ -1272,6 +1391,7 @@
       const el = document.getElementById(id);
       if (el) el.classList.remove("open");
       if (id === "confirmModal") pendingConfirmAction = null;
+      if (id === "partialAmountModal") pendingPartialAction = null;
       if (id === "swapMemberModal") activeSwapSourceId = null;
       if (id === "editPersonModal") activeEditPersonId = null;
     }
@@ -1437,6 +1557,183 @@
       return null;
     }
 
+    function moneyValue(val) {
+      const num = Number(val);
+      return Number.isFinite(num) ? num : 0;
+    }
+
+    function isPositiveMoney(val) {
+      return moneyValue(val) > EPSILON;
+    }
+
+    function coversAmount(paid, required) {
+      return moneyValue(paid) + EPSILON >= moneyValue(required);
+    }
+
+    function recordTimeKey(kind) {
+      return kind === "receive" ? "receivedAt" : "paidAt";
+    }
+
+    function getRecordInstallments(rec, requiredAmount, timeKey) {
+      if (!rec) return [];
+      if (Array.isArray(rec.installments) && rec.installments.length > 0) {
+        return rec.installments
+          .map(item => ({
+            amount: Math.max(0, moneyValue(item?.amount)),
+            at: String(item?.[timeKey] || item?.paidAt || item?.receivedAt || item?.at || "")
+          }))
+          .filter(item => isPositiveMoney(item.amount));
+      }
+      const amount = getRecordAmount(rec, requiredAmount, timeKey);
+      if (!isPositiveMoney(amount)) return [];
+      return [{ amount, at: String(rec[timeKey] || rec.paidAt || rec.receivedAt || "") }];
+    }
+
+    function getRecordAmount(rec, requiredAmount, timeKey) {
+      if (!rec) return 0;
+      if (typeof rec.amount === "number" && Number.isFinite(rec.amount)) {
+        return Math.max(0, rec.amount);
+      }
+      if (Array.isArray(rec.installments) && rec.installments.length > 0) {
+        return rec.installments.reduce((sum, item) => sum + Math.max(0, moneyValue(item?.amount)), 0);
+      }
+      if (rec[timeKey] || rec.paidAt || rec.receivedAt) {
+        return Math.max(0, moneyValue(requiredAmount));
+      }
+      return 0;
+    }
+
+    function getSharePaidAmount(g, periodNum, entry) {
+      return Math.min(
+        Math.max(0, moneyValue(entry.payAmt)),
+        getRecordAmount(getPaymentRecord(g, periodNum, entry.member.id), entry.payAmt, "paidAt")
+      );
+    }
+
+    function getShareReceivedAmount(g, periodNum, entry) {
+      return Math.min(
+        Math.max(0, moneyValue(entry.recvAmt)),
+        getRecordAmount(getReceiptRecord(g, periodNum, entry.member.id), entry.recvAmt, "receivedAt")
+      );
+    }
+
+    function sumShareAmounts(entries, getter) {
+      return entries.reduce((sum, entry) => sum + getter(entry), 0);
+    }
+
+    function collectPersonInstallments(g, periodNum, entries, kind) {
+      const timeKey = recordTimeKey(kind);
+      const grouped = new Map();
+      entries.forEach((entry, entryIndex) => {
+        const required = kind === "receive" ? entry.recvAmt : entry.payAmt;
+        const rec = kind === "receive"
+          ? getReceiptRecord(g, periodNum, entry.member.id)
+          : getPaymentRecord(g, periodNum, entry.member.id);
+        getRecordInstallments(rec, required, timeKey).forEach((item, itemIndex) => {
+          const key = item.at || `legacy-${entry.member.id}-${entryIndex}-${itemIndex}`;
+          const current = grouped.get(key) || { id: key, amount: 0, at: item.at };
+          current.amount += item.amount;
+          grouped.set(key, current);
+        });
+      });
+      return [...grouped.values()].sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    }
+
+    function writeShareRecord(bucket, memberId, requiredAmount, timeKey, nextInstallments) {
+      const installments = nextInstallments.filter(item => isPositiveMoney(item.amount));
+      const amount = installments.reduce((sum, item) => sum + item.amount, 0);
+      if (!isPositiveMoney(amount)) {
+        delete bucket[memberId];
+        return;
+      }
+      const latest = [...installments].map(item => item.at).filter(Boolean).sort().pop() || new Date().toISOString();
+      bucket[memberId] = {
+        [timeKey]: latest,
+        amount: Math.min(Math.max(0, moneyValue(requiredAmount)), amount),
+        installments: installments.map(item => ({
+          amount: item.amount,
+          [timeKey]: item.at || latest
+        }))
+      };
+    }
+
+    function applyAmountAcrossEntries(g, periodNum, entries, kind, addAmount, nowIso) {
+      const timeKey = recordTimeKey(kind);
+      let remainingToApply = Math.max(0, moneyValue(addAmount));
+      const ordered = [...entries].sort((a, b) => a.roundNum - b.roundNum);
+      ordered.forEach(entry => {
+        if (!isPositiveMoney(remainingToApply)) return;
+        const required = kind === "receive" ? entry.recvAmt : entry.payAmt;
+        const rec = kind === "receive"
+          ? getReceiptRecord(g, periodNum, entry.member.id)
+          : getPaymentRecord(g, periodNum, entry.member.id);
+        const current = getRecordAmount(rec, required, timeKey);
+        const room = Math.max(0, moneyValue(required) - current);
+        if (!isPositiveMoney(room)) return;
+        const take = Math.min(room, remainingToApply);
+        const installments = getRecordInstallments(rec, required, timeKey);
+        installments.push({ amount: take, at: nowIso });
+        if (kind === "receive") {
+          if (!g.receipts[periodNum]) g.receipts[periodNum] = { byMember: {} };
+          if (!g.receipts[periodNum].byMember) g.receipts[periodNum].byMember = {};
+          writeShareRecord(g.receipts[periodNum].byMember, entry.member.id, required, timeKey, installments);
+        } else {
+          if (!g.payments[periodNum]) g.payments[periodNum] = {};
+          writeShareRecord(g.payments[periodNum], entry.member.id, required, timeKey, installments);
+        }
+        remainingToApply -= take;
+      });
+    }
+
+    function clearEntriesRecords(g, periodNum, entries, kind) {
+      entries.forEach(entry => {
+        if (kind === "receive") {
+          if (g.receipts?.[periodNum]?.byMember) {
+            delete g.receipts[periodNum].byMember[entry.member.id];
+          }
+        } else if (g.payments?.[periodNum]) {
+          delete g.payments[periodNum][entry.member.id];
+        }
+      });
+    }
+
+    function installmentGroupId(item, entry, entryIndex, itemIndex) {
+      return item.at || `legacy-${entry.member.id}-${entryIndex}-${itemIndex}`;
+    }
+
+    function removePersonInstallment(g, periodNum, entries, kind, installmentId) {
+      const timeKey = recordTimeKey(kind);
+      entries.forEach((entry, entryIndex) => {
+        const required = kind === "receive" ? entry.recvAmt : entry.payAmt;
+        const rec = kind === "receive"
+          ? getReceiptRecord(g, periodNum, entry.member.id)
+          : getPaymentRecord(g, periodNum, entry.member.id);
+        if (!rec) return;
+        const next = getRecordInstallments(rec, required, timeKey).filter((item, itemIndex) => {
+          return installmentGroupId(item, entry, entryIndex, itemIndex) !== installmentId;
+        });
+        if (kind === "receive") {
+          if (!g.receipts[periodNum]) g.receipts[periodNum] = { byMember: {} };
+          if (!g.receipts[periodNum].byMember) g.receipts[periodNum].byMember = {};
+          writeShareRecord(g.receipts[periodNum].byMember, entry.member.id, required, timeKey, next);
+        } else {
+          if (!g.payments[periodNum]) g.payments[periodNum] = {};
+          writeShareRecord(g.payments[periodNum], entry.member.id, required, timeKey, next);
+        }
+      });
+    }
+
+    function periodPayStatus(g, periodNum, payableEntries) {
+      const required = payableEntries.reduce((sum, entry) => sum + Math.max(0, moneyValue(entry.payAmt)), 0);
+      const paid = sumShareAmounts(payableEntries, entry => getSharePaidAmount(g, periodNum, entry));
+      return {
+        required,
+        paid,
+        complete: payableEntries.length > 0 && coversAmount(paid, required),
+        partial: isPositiveMoney(paid) && !coversAmount(paid, required)
+      };
+    }
+
     function getAggregatedMembersForPeriod(g, periodNum) {
       const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
       const deductRecipientShare = Boolean(!recipientNoPay && state.userSettings?.deductRecipientShare);
@@ -1497,18 +1794,20 @@
         grp.payoutRounds = roundBreakdowns.map(r => r.roundNum);
 
         const payableEntries = grp.entries.filter(e => !e.hideThisEntryPay);
-        const paidEntries = payableEntries.filter(e => Boolean(getPaymentRecord(g, periodNum, e.member.id)));
-        const isAllPaid = payableEntries.length > 0 && paidEntries.length === payableEntries.length;
-        const latestPaidAt = paidEntries
+        const paidAmount = sumShareAmounts(payableEntries, e => getSharePaidAmount(g, periodNum, e));
+        const isAllPaid = payableEntries.length > 0 && coversAmount(paidAmount, grp.totalPayPerPeriod);
+        const isPartialPaid = isPositiveMoney(paidAmount) && !isAllPaid;
+        const latestPaidAt = payableEntries
           .map(e => getPaymentRecord(g, periodNum, e.member.id)?.paidAt)
           .filter(Boolean)
           .sort()
           .pop() || null;
 
         const recipientEntries = grp.entries.filter(e => e.isRecInThisPeriod);
-        const receivedEntries = recipientEntries.filter(e => Boolean(getReceiptRecord(g, periodNum, e.member.id)));
-        const hasReceived = recipientEntries.length > 0 && receivedEntries.length === recipientEntries.length;
-        const latestReceivedAt = receivedEntries
+        const receivedAmount = sumShareAmounts(recipientEntries, e => getShareReceivedAmount(g, periodNum, e));
+        const hasReceived = recipientEntries.length > 0 && coversAmount(receivedAmount, grp.periodReceiveAmount);
+        const isPartialReceived = isPositiveMoney(receivedAmount) && !hasReceived;
+        const latestReceivedAt = recipientEntries
           .map(e => getReceiptRecord(g, periodNum, e.member.id)?.receivedAt)
           .filter(Boolean)
           .sort()
@@ -1521,8 +1820,11 @@
             const hideInP = Number(e.member.payoutRound) === p && (recipientNoPay || deductRecipientShare);
             return !hideInP;
           });
-          const pPaid = pPayable.filter(e => Boolean(getPaymentRecord(g, p, e.member.id)));
-          tokens.push(pPayable.length > 0 && pPaid.length === pPayable.length ? String(p) : "-");
+          const status = periodPayStatus(g, p, pPayable);
+          if (pPayable.length === 0) tokens.push("-");
+          else if (status.complete) tokens.push(String(p));
+          else if (status.partial) tokens.push(`${p}~`);
+          else tokens.push("-");
         }
 
         return {
@@ -1530,57 +1832,214 @@
           roundBreakdowns,
           payableEntries,
           recipientEntries,
+          paidAmount,
+          receivedAmount,
           isAllPaid,
+          isPartialPaid,
           latestPaidAt,
           hasReceived,
+          isPartialReceived,
           latestReceivedAt,
           paidSummary: tokens.join(" ")
         };
       });
     }
 
-    function toggleAggregatedPayment(g, aggRow) {
+    function cancelAggregatedPayment(g, aggRow) {
       const p = g.activePeriod;
       if (!g.payments[p]) g.payments[p] = {};
-      if (aggRow.isAllPaid) {
-        aggRow.payableEntries.forEach(e => {
-          delete g.payments[p][e.member.id];
-        });
-      } else {
-        const nowIso = new Date().toISOString();
-        aggRow.payableEntries.forEach(e => {
-          g.payments[p][e.member.id] = { paidAt: nowIso };
+      clearEntriesRecords(g, p, aggRow.payableEntries, "pay");
+      saveState();
+      render();
+    }
+
+    function confirmAggregatedPaymentRemaining(g, aggRow) {
+      const p = g.activePeriod;
+      if (!g.payments[p]) g.payments[p] = {};
+      const remaining = Math.max(0, aggRow.totalPayPerPeriod - aggRow.paidAmount);
+      if (!isPositiveMoney(remaining)) return;
+      applyAmountAcrossEntries(g, p, aggRow.payableEntries, "pay", remaining, new Date().toISOString());
+      saveState();
+      render();
+    }
+
+    function cancelAggregatedReceipt(g, aggRow) {
+      const p = g.activePeriod;
+      const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
+      if (!g.receipts[p]) g.receipts[p] = { byMember: {} };
+      if (!g.receipts[p].byMember) g.receipts[p].byMember = {};
+      if (!g.payments[p]) g.payments[p] = {};
+      clearEntriesRecords(g, p, aggRow.recipientEntries, "receive");
+      if (recipientNoPay) {
+        clearEntriesRecords(g, p, aggRow.recipientEntries, "pay");
+      }
+      saveState();
+      render();
+    }
+
+    function confirmAggregatedReceiptRemaining(g, aggRow) {
+      const p = g.activePeriod;
+      const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
+      if (!g.receipts[p]) g.receipts[p] = { byMember: {} };
+      if (!g.receipts[p].byMember) g.receipts[p].byMember = {};
+      if (!g.payments[p]) g.payments[p] = {};
+      const remaining = Math.max(0, aggRow.periodReceiveAmount - aggRow.receivedAmount);
+      if (!isPositiveMoney(remaining)) return;
+      const nowIso = new Date().toISOString();
+      applyAmountAcrossEntries(g, p, aggRow.recipientEntries, "receive", remaining, nowIso);
+      const updated = getAggregatedMembersForPeriod(g, p).find(r => r.key === aggRow.key);
+      if (recipientNoPay && updated?.hasReceived) {
+        updated.recipientEntries.forEach(e => {
+          const payAmt = Math.max(0, moneyValue(e.payAmt));
+          g.payments[p][e.member.id] = {
+            paidAt: nowIso,
+            amount: payAmt,
+            installments: [{ amount: payAmt, paidAt: nowIso }]
+          };
         });
       }
       saveState();
       render();
     }
 
-    function toggleAggregatedReceipt(g, aggRow) {
-      const p = g.activePeriod;
-      const recipientNoPay = Boolean(state.userSettings?.recipientNoPay);
-      if (!g.receipts[p]) g.receipts[p] = { byMember: {} };
-      if (!g.receipts[p].byMember) g.receipts[p].byMember = {};
-      if (!g.payments[p]) g.payments[p] = {};
+    function closeAllSplitMenus() {
+      document.querySelectorAll(".split-menu").forEach(menu => {
+        menu.hidden = true;
+      });
+    }
 
-      if (aggRow.hasReceived) {
-        aggRow.recipientEntries.forEach(e => {
-          delete g.receipts[p].byMember[e.member.id];
-          if (recipientNoPay && g.payments[p][e.member.id]) {
-            delete g.payments[p][e.member.id];
-          }
-        });
-      } else {
-        const nowIso = new Date().toISOString();
-        aggRow.recipientEntries.forEach(e => {
-          g.receipts[p].byMember[e.member.id] = { receivedAt: nowIso };
-          if (recipientNoPay) {
-            g.payments[p][e.member.id] = { paidAt: nowIso };
-          }
-        });
+    function splitMenuDomId(kind, key, surface) {
+      return `split-${kind}-${surface}-${encodeURIComponent(String(key)).replace(/%/g, "_")}`;
+    }
+
+    function renderPayActions(row, compact) {
+      const key = escapeHtml(row.key);
+      if (row.isAllPaid) {
+        return `
+          <button type="button" class="sm${compact ? "" : ""}" ${compact ? 'style="flex: 1;"' : ""} onclick="window.__cancelAggPay('${key}')">
+            إلغاء الدفع
+          </button>
+        `;
       }
-      saveState();
-      render();
+      const remaining = Math.max(0, row.totalPayPerPeriod - row.paidAmount);
+      const mainLabel = row.isPartialPaid
+        ? (compact ? `تأكيد المتبقي (${formatMoney(remaining)})` : "تأكيد المتبقي")
+        : (compact ? `تأكيد الدفع (${formatMoney(row.totalPayPerPeriod)})` : "تأكيد الدفع");
+      const menuId = splitMenuDomId("pay", row.key, compact ? "mobile" : "desktop");
+      return `
+        <div class="split-btn${compact ? " grow" : ""}">
+          <button type="button" class="sm split-main" onclick="window.__confirmAggPay('${key}')">${mainLabel}</button>
+          <button type="button" class="sm split-caret" aria-label="خيارات الدفع" onclick="window.__toggleSplitMenu(event, '${menuId}')">▾</button>
+          <div class="split-menu" id="${menuId}" hidden onclick="event.stopPropagation()">
+            <button type="button" class="split-menu-item" onclick="window.__openPartialPay('${key}')">دفع جزئي</button>
+            ${row.isPartialPaid ? `<button type="button" class="split-menu-item danger-text" onclick="window.__cancelAggPay('${key}')">إلغاء الدفع</button>` : ""}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderReceiveActions(row, compact) {
+      const key = escapeHtml(row.key);
+      if (row.hasReceived) {
+        return `
+          <button type="button" class="sm primary" ${compact ? 'style="flex: 1;"' : ""} onclick="window.__cancelAggRec('${key}')">
+            إلغاء الاستلام
+          </button>
+        `;
+      }
+      const remaining = Math.max(0, row.periodReceiveAmount - row.receivedAmount);
+      const mainLabel = row.isPartialReceived
+        ? (compact ? `تأكيد المتبقي (${formatMoney(remaining)})` : "تأكيد المتبقي")
+        : (compact ? `تأكيد الاستلام (${formatMoney(row.periodReceiveAmount)})` : "تأكيد الاستلام");
+      const menuId = splitMenuDomId("rec", row.key, compact ? "mobile" : "desktop");
+      return `
+        <div class="split-btn primary${compact ? " grow" : ""}">
+          <button type="button" class="sm primary split-main" onclick="window.__confirmAggRec('${key}')">${mainLabel}</button>
+          <button type="button" class="sm primary split-caret" aria-label="خيارات الاستلام" onclick="window.__toggleSplitMenu(event, '${menuId}')">▾</button>
+          <div class="split-menu" id="${menuId}" hidden onclick="event.stopPropagation()">
+            <button type="button" class="split-menu-item" onclick="window.__openPartialRec('${key}')">استلام جزئي</button>
+            ${row.isPartialReceived ? `<button type="button" class="split-menu-item danger-text" onclick="window.__cancelAggRec('${key}')">إلغاء الاستلام</button>` : ""}
+          </div>
+        </div>
+      `;
+    }
+
+    function payStatusBadge(row, desktop) {
+      if (row.isAllPaid) return { cls: "ok", text: desktop ? "مدفوع" : "دفع" };
+      if (row.isPartialPaid) {
+        return { cls: "warn", text: `دفع جزئي (${formatMoney(row.paidAmount)} من ${formatMoney(row.totalPayPerPeriod)})` };
+      }
+      return { cls: "warn", text: "لم يدفع" };
+    }
+
+    function receiveStatusBadge(row, desktop) {
+      if (row.hasReceived) return { cls: "ok", text: desktop ? "تم الاستلام" : "استلم" };
+      if (row.isPartialReceived) {
+        return { cls: "warn", text: `استلام جزئي (${formatMoney(row.receivedAmount)} من ${formatMoney(row.periodReceiveAmount)})` };
+      }
+      return { cls: "warn", text: desktop ? "لم يستلم بعد" : "لم يستلم" };
+    }
+
+    function fillPartialModal() {
+      if (!pendingPartialAction) return;
+      const g = getActiveGam3ia();
+      if (!g) return;
+      const row = getAggregatedMembersForPeriod(g, g.activePeriod).find(r => r.key === pendingPartialAction.key);
+      if (!row) {
+        closeModal("partialAmountModal");
+        return;
+      }
+      const isPay = pendingPartialAction.kind === "pay";
+      const required = isPay ? row.totalPayPerPeriod : row.periodReceiveAmount;
+      const done = isPay ? row.paidAmount : row.receivedAmount;
+      const remaining = Math.max(0, required - done);
+      const entries = isPay ? row.payableEntries : row.recipientEntries;
+      const installments = collectPersonInstallments(g, g.activePeriod, entries, pendingPartialAction.kind);
+
+      document.getElementById("partialAmountTitle").textContent = isPay ? "دفع جزئي" : "استلام جزئي";
+      document.getElementById("partialAmountLabel").textContent = isPay ? "المبلغ المدفوع في هذه المرة" : "المبلغ المستلم في هذه المرة";
+      document.getElementById("partialAmountSummary").innerHTML = `
+        <div><strong>${escapeHtml(row.name)}</strong> • دور ${g.activePeriod}</div>
+        <div>المطلوب: <strong>${formatMoney(required)}</strong></div>
+        <div>${isPay ? "المدفوع حتى الآن" : "المستلم حتى الآن"}: <strong>${formatMoney(done)}</strong></div>
+        <div>المتبقي: <strong>${formatMoney(remaining)}</strong></div>
+      `;
+
+      const list = document.getElementById("partialInstallmentList");
+      if (installments.length === 0) {
+        list.innerHTML = `<div class="muted" style="font-size: 0.82rem;">لا توجد دفعات مسجلة بعد.</div>`;
+      } else {
+        list.innerHTML = installments.map(item => `
+          <div class="installment-row">
+            <div>
+              <strong>${formatMoney(item.amount)}</strong>
+              <div class="meta-line">${item.at ? formatTime(item.at) : "وقت غير مسجل"}</div>
+            </div>
+            <button type="button" class="sm danger" onclick="window.__deletePartialInstallment('${escapeHtml(item.id)}')">حذف</button>
+          </div>
+        `).join("");
+      }
+
+      const input = document.getElementById("partialAmountInput");
+      input.max = String(remaining);
+      input.value = "";
+      input.placeholder = remaining > 0 ? String(Number(remaining.toFixed(2))) : "";
+    }
+
+    function openPartialModal(kind, key) {
+      closeAllSplitMenus();
+      pendingPartialAction = { kind, key };
+      fillPartialModal();
+      openModal("partialAmountModal");
+      const input = document.getElementById("partialAmountInput");
+      if (input) input.focus();
+    }
+
+    function findAggRowByKey(key) {
+      const g = getActiveGam3ia();
+      if (!g) return { g: null, row: null };
+      const row = getAggregatedMembersForPeriod(g, g.activePeriod).find(r => r.key === key);
+      return { g, row };
     }
 
     function getSortedMembers(g) {
@@ -2225,7 +2684,9 @@
         Object.keys(bucket).forEach(memberId => {
           const rec = bucket[memberId];
           if (!rec || !memberId) return;
-          rows.push([Number(period), memberId, rec.paidAt || ""]);
+          const amount = typeof rec.amount === "number" && Number.isFinite(rec.amount) ? rec.amount : "";
+          const installments = Array.isArray(rec.installments) ? JSON.stringify(rec.installments) : "";
+          rows.push([Number(period), memberId, rec.paidAt || "", amount, installments]);
         });
       });
       rows.sort((a, b) => a[0] - b[0] || String(a[1]).localeCompare(String(b[1])));
@@ -2244,11 +2705,13 @@
             const item = rec.byMember[memberId];
             if (!item || !memberId) return;
             seen.add(memberId);
-            rows.push([Number(period), memberId, item.receivedAt || ""]);
+            const amount = typeof item.amount === "number" && Number.isFinite(item.amount) ? item.amount : "";
+            const installments = Array.isArray(item.installments) ? JSON.stringify(item.installments) : "";
+            rows.push([Number(period), memberId, item.receivedAt || "", amount, installments]);
           });
         }
         if (rec.memberId && !seen.has(rec.memberId)) {
-          rows.push([Number(period), rec.memberId, rec.receivedAt || ""]);
+          rows.push([Number(period), rec.memberId, rec.receivedAt || "", "", ""]);
         }
       });
       rows.sort((a, b) => a[0] - b[0] || String(a[1]).localeCompare(String(b[1])));
@@ -2332,16 +2795,16 @@
         {
           name: "payments",
           rows: sheetWithLabels(
-            ["period", "memberId", "paidAt"],
-            ["الدور", "معرف العضو", "وقت الدفع"],
+            ["period", "memberId", "paidAt", "amount", "installments"],
+            ["الدور", "معرف العضو", "وقت الدفع", "المبلغ", "الدفعات"],
             collectPaymentRows(g)
           )
         },
         {
           name: "receipts",
           rows: sheetWithLabels(
-            ["period", "memberId", "receivedAt"],
-            ["الدور", "معرف العضو", "وقت الاستلام"],
+            ["period", "memberId", "receivedAt", "amount", "installments"],
+            ["الدور", "معرف العضو", "وقت الاستلام", "المبلغ", "الدفعات"],
             collectReceiptRows(g)
           )
         },
@@ -2612,6 +3075,37 @@
       return Number.isFinite(num) ? String(num) : String(value || "").trim();
     }
 
+    function parseImportedInstallments(raw, timeKey) {
+      if (!raw) return [];
+      try {
+        const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (!Array.isArray(parsed)) return [];
+        return parsed
+          .map(item => ({
+            amount: Math.max(0, moneyValue(item?.amount)),
+            [timeKey]: String(item?.[timeKey] || item?.paidAt || item?.receivedAt || item?.at || "")
+          }))
+          .filter(item => isPositiveMoney(item.amount));
+      } catch {
+        return [];
+      }
+    }
+
+    function buildImportedMoneyRecord(rec, timeKey) {
+      const out = { [timeKey]: String(rec[timeKey] || "") };
+      if (rec.amount !== "" && rec.amount != null && Number.isFinite(Number(rec.amount))) {
+        out.amount = Math.max(0, Number(rec.amount));
+      }
+      const installments = parseImportedInstallments(rec.installments, timeKey);
+      if (installments.length > 0) {
+        out.installments = installments;
+        if (typeof out.amount !== "number") {
+          out.amount = installments.reduce((sum, item) => sum + item.amount, 0);
+        }
+      }
+      return out;
+    }
+
     function buildGam3iaFromBackup(meta, members, payments, receipts, idMap) {
       const periodUnit = ["month", "week", "day"].includes(String(meta.periodUnit))
         ? String(meta.periodUnit)
@@ -2659,7 +3153,7 @@
         const memberId = String(rec.memberId || "").trim();
         if (!period || !memberId) return;
         if (!g.payments[period]) g.payments[period] = {};
-        g.payments[period][memberId] = { paidAt: String(rec.paidAt || "") };
+        g.payments[period][memberId] = buildImportedMoneyRecord(rec, "paidAt");
       });
 
       receipts.forEach(rec => {
@@ -2668,7 +3162,7 @@
         if (!period || !memberId) return;
         if (!g.receipts[period]) g.receipts[period] = { byMember: {} };
         if (!g.receipts[period].byMember) g.receipts[period].byMember = {};
-        g.receipts[period].byMember[memberId] = { receivedAt: String(rec.receivedAt || "") };
+        g.receipts[period].byMember[memberId] = buildImportedMoneyRecord(rec, "receivedAt");
       });
 
       return g;
@@ -2843,8 +3337,8 @@
       const aggregatedRows = getAggregatedMembersForPeriod(g, g.activePeriod);
 
       const potAmount = getRoundPotAmount(g, g.activePeriod);
-      const paidAmount = aggregatedRows.reduce((sum, row) => sum + (row.isAllPaid ? row.totalPayPerPeriod : 0), 0);
-      const paidOutAmount = aggregatedRows.reduce((sum, row) => sum + (row.hasReceived ? row.periodReceiveAmount : 0), 0);
+      const paidAmount = aggregatedRows.reduce((sum, row) => sum + (row.paidAmount || 0), 0);
+      const paidOutAmount = aggregatedRows.reduce((sum, row) => sum + (row.receivedAmount || 0), 0);
       const remainingAmount = paidAmount - paidOutAmount;
       const recipients = aggregatedRows.filter(row => row.isRecipientInPeriod);
       const recipientNames = recipients.map(r => r.name).join("، ");
@@ -2951,12 +3445,14 @@
                 <strong>${escapeHtml(row.name)}</strong>
                 <div class="meta-line">${escapeHtml(roundsDetailText)}</div>
                 <div class="meta-line">تحصيل في دور ${g.activePeriod}: <strong>${formatMoney(row.totalPayPerPeriod)}</strong> • إجمالي استلامه: <strong>${formatMoney(row.totalReceiveAcrossGam3ia)}</strong></div>
+                ${showPayBtn && row.paidAmount > 0 ? `<div class="meta-line">المدفوع حتى الآن: <strong>${formatMoney(row.paidAmount)}</strong> • المتبقي: <strong>${formatMoney(Math.max(0, row.totalPayPerPeriod - row.paidAmount))}</strong></div>` : ""}
                 ${row.isRecipientInPeriod ? `<div class="meta-line">يستلم في هذا الدور: <strong>${formatMoney(row.periodReceiveAmount)}</strong></div>` : ""}
+                ${row.isRecipientInPeriod && row.receivedAmount > 0 ? `<div class="meta-line">المستلم حتى الآن: <strong>${formatMoney(row.receivedAmount)}</strong> • المتبقي: <strong>${formatMoney(Math.max(0, row.periodReceiveAmount - row.receivedAmount))}</strong></div>` : ""}
               </div>
               <div class="member-card-badges">
                 ${row.isRecipientInPeriod ? '<span class="badge payout">يستلم</span>' : ""}
-                ${showPayBtn ? `<span class="badge ${row.isAllPaid ? "ok" : "warn"}">${row.isAllPaid ? "دفع" : "لم يدفع"}</span>` : ""}
-                ${row.isRecipientInPeriod ? `<span class="badge ${row.hasReceived ? "ok" : "warn"}">${row.hasReceived ? "استلم" : "لم يستلم"}</span>` : ""}
+                ${showPayBtn ? `<span class="badge ${payStatusBadge(row, false).cls}">${payStatusBadge(row, false).text}</span>` : ""}
+                ${row.isRecipientInPeriod ? `<span class="badge ${receiveStatusBadge(row, false).cls}">${receiveStatusBadge(row, false).text}</span>` : ""}
               </div>
             </div>
 
@@ -2967,25 +3463,17 @@
               </div>
             ` : ""}
 
-            ${row.isAllPaid || row.hasReceived ? `
+            ${row.paidAmount > 0 || row.receivedAmount > 0 ? `
               <div class="meta-line">
-                ${row.isAllPaid && row.latestPaidAt ? `دفع: ${formatTime(row.latestPaidAt)}` : ""}
-                ${row.isAllPaid && row.latestPaidAt && row.hasReceived && row.latestReceivedAt ? " • " : ""}
-                ${row.hasReceived && row.latestReceivedAt ? `استلام: ${formatTime(row.latestReceivedAt)}` : ""}
+                ${row.paidAmount > 0 && row.latestPaidAt ? `دفع: ${formatTime(row.latestPaidAt)}` : ""}
+                ${row.paidAmount > 0 && row.latestPaidAt && row.receivedAmount > 0 && row.latestReceivedAt ? " • " : ""}
+                ${row.receivedAmount > 0 && row.latestReceivedAt ? `استلام: ${formatTime(row.latestReceivedAt)}` : ""}
               </div>
             ` : ""}
 
             <div class="member-card-actions">
-              ${showPayBtn ? `
-                <button type="button" class="sm" style="flex: 1;" onclick="window.__toggleAggPay('${escapeHtml(row.key)}')">
-                  ${row.isAllPaid ? "إلغاء الدفع" : `تأكيد الدفع (${formatMoney(row.totalPayPerPeriod)})`}
-                </button>
-              ` : ""}
-              ${showRecBtn ? `
-                <button type="button" class="sm primary" style="flex: 1;" onclick="window.__toggleAggRec('${escapeHtml(row.key)}')">
-                  ${row.hasReceived ? "إلغاء الاستلام" : `تأكيد الاستلام (${formatMoney(row.periodReceiveAmount)})`}
-                </button>
-              ` : ""}
+              ${showPayBtn ? renderPayActions(row, true) : ""}
+              ${showRecBtn ? renderReceiveActions(row, true) : ""}
             </div>
           </div>
         `;
@@ -3005,7 +3493,9 @@
             <td>
               <strong>${escapeHtml(row.name)}</strong>
               <div class="meta-line">تحصيل دور ${g.activePeriod}: <strong>${formatMoney(row.totalPayPerPeriod)}</strong> • إجمالي الاستلام: <strong>${formatMoney(row.totalReceiveAcrossGam3ia)}</strong></div>
+              ${showPayBtn && row.paidAmount > 0 ? `<div class="meta-line">مدفوع: <strong>${formatMoney(row.paidAmount)}</strong> • متبقي: <strong>${formatMoney(Math.max(0, row.totalPayPerPeriod - row.paidAmount))}</strong></div>` : ""}
               ${row.isRecipientInPeriod ? `<div class="meta-line">استلام هذا الدور: <strong>${formatMoney(row.periodReceiveAmount)}</strong></div>` : ""}
+              ${row.isRecipientInPeriod && row.receivedAmount > 0 ? `<div class="meta-line">مستلم: <strong>${formatMoney(row.receivedAmount)}</strong> • متبقي: <strong>${formatMoney(Math.max(0, row.periodReceiveAmount - row.receivedAmount))}</strong></div>` : ""}
             </td>
             ${showSummaryCol ? `
               <td>
@@ -3015,29 +3505,21 @@
             <td>
               ${showPayBtn ? `
                 <div>
-                  <span class="badge ${row.isAllPaid ? "ok" : "warn"}">${row.isAllPaid ? "مدفوع" : "لم يدفع"}</span>
-                  ${row.isAllPaid && row.latestPaidAt ? `<div class="meta-line">وقت الدفع: ${formatTime(row.latestPaidAt)}</div>` : ""}
+                  <span class="badge ${payStatusBadge(row, true).cls}">${payStatusBadge(row, true).text}</span>
+                  ${row.paidAmount > 0 && row.latestPaidAt ? `<div class="meta-line">وقت الدفع: ${formatTime(row.latestPaidAt)}</div>` : ""}
                 </div>
               ` : ""}
               ${row.isRecipientInPeriod ? `
                 <div style="margin-top: ${showPayBtn ? "4px" : "0"};">
-                  <span class="badge ${row.hasReceived ? "ok" : "warn"}">${row.hasReceived ? "تم الاستلام" : "لم يستلم بعد"}</span>
-                  ${row.hasReceived && row.latestReceivedAt ? `<div class="meta-line">وقت الاستلام: ${formatTime(row.latestReceivedAt)}</div>` : ""}
+                  <span class="badge ${receiveStatusBadge(row, true).cls}">${receiveStatusBadge(row, true).text}</span>
+                  ${row.receivedAmount > 0 && row.latestReceivedAt ? `<div class="meta-line">وقت الاستلام: ${formatTime(row.latestReceivedAt)}</div>` : ""}
                 </div>
               ` : ""}
             </td>
             <td>
               <div class="actions-cell">
-                ${showPayBtn ? `
-                  <button type="button" class="sm" onclick="window.__toggleAggPay('${escapeHtml(row.key)}')">
-                    ${row.isAllPaid ? "إلغاء الدفع" : "تأكيد الدفع"}
-                  </button>
-                ` : ""}
-                ${showRecBtn ? `
-                  <button type="button" class="sm primary" onclick="window.__toggleAggRec('${escapeHtml(row.key)}')">
-                    ${row.hasReceived ? "إلغاء الاستلام" : "تأكيد الاستلام"}
-                  </button>
-                ` : ""}
+                ${showPayBtn ? renderPayActions(row, false) : ""}
+                ${showRecBtn ? renderReceiveActions(row, false) : ""}
               </div>
             </td>
           </tr>
@@ -3045,18 +3527,56 @@
       }).join("");
     }
 
-    window.__toggleAggPay = (key) => {
-      const g = getActiveGam3ia();
-      if (!g) return;
-      const row = getAggregatedMembersForPeriod(g, g.activePeriod).find(r => r.key === key);
-      if (row) toggleAggregatedPayment(g, row);
+    window.__confirmAggPay = (key) => {
+      const { g, row } = findAggRowByKey(key);
+      if (row) confirmAggregatedPaymentRemaining(g, row);
     };
 
-    window.__toggleAggRec = (key) => {
-      const g = getActiveGam3ia();
-      if (!g) return;
-      const row = getAggregatedMembersForPeriod(g, g.activePeriod).find(r => r.key === key);
-      if (row) toggleAggregatedReceipt(g, row);
+    window.__cancelAggPay = (key) => {
+      const { g, row } = findAggRowByKey(key);
+      if (row) cancelAggregatedPayment(g, row);
+    };
+
+    window.__confirmAggRec = (key) => {
+      const { g, row } = findAggRowByKey(key);
+      if (row) confirmAggregatedReceiptRemaining(g, row);
+    };
+
+    window.__cancelAggRec = (key) => {
+      const { g, row } = findAggRowByKey(key);
+      if (row) cancelAggregatedReceipt(g, row);
+    };
+
+    window.__openPartialPay = (key) => openPartialModal("pay", key);
+    window.__openPartialRec = (key) => openPartialModal("receive", key);
+
+    window.__toggleSplitMenu = (event, menuId) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const menu = document.getElementById(menuId);
+      if (!menu) return;
+      const willOpen = menu.hidden;
+      closeAllSplitMenus();
+      menu.hidden = !willOpen;
+    };
+
+    window.__deletePartialInstallment = (installmentId) => {
+      if (!pendingPartialAction) return;
+      const { g, row } = findAggRowByKey(pendingPartialAction.key);
+      if (!g || !row) return;
+      const entries = pendingPartialAction.kind === "pay" ? row.payableEntries : row.recipientEntries;
+      removePersonInstallment(g, g.activePeriod, entries, pendingPartialAction.kind, installmentId);
+      if (pendingPartialAction.kind === "receive" && Boolean(state.userSettings?.recipientNoPay)) {
+        const updated = getAggregatedMembersForPeriod(g, g.activePeriod).find(r => r.key === row.key);
+        if (!updated?.hasReceived) {
+          clearEntriesRecords(g, g.activePeriod, row.recipientEntries, "pay");
+        }
+      }
+      saveState();
+      render();
+      pendingPartialAction = pendingPartialAction;
+      fillPartialModal();
+      openModal("partialAmountModal");
     };
 
     window.__removeMember = requestRemoveMember;
@@ -3139,6 +3659,57 @@
       if (typeof action === "function") action();
     });
 
+    document.getElementById("partialAmountForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!pendingPartialAction) return;
+      const { g, row } = findAggRowByKey(pendingPartialAction.key);
+      if (!g || !row) return;
+      const isPay = pendingPartialAction.kind === "pay";
+      const required = isPay ? row.totalPayPerPeriod : row.periodReceiveAmount;
+      const done = isPay ? row.paidAmount : row.receivedAmount;
+      const remaining = Math.max(0, required - done);
+      const amount = moneyValue(document.getElementById("partialAmountInput").value);
+      if (!isPositiveMoney(amount)) {
+        showNoticeModal("مبلغ غير صالح", "أدخل مبلغاً أكبر من صفر.");
+        return;
+      }
+      if (amount - remaining > EPSILON) {
+        showNoticeModal("المبلغ أكبر من المتبقي", `المتبقي هو ${formatMoney(remaining)}.`);
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      if (isPay) {
+        applyAmountAcrossEntries(g, g.activePeriod, row.payableEntries, "pay", amount, nowIso);
+      } else {
+        applyAmountAcrossEntries(g, g.activePeriod, row.recipientEntries, "receive", amount, nowIso);
+        const updated = getAggregatedMembersForPeriod(g, g.activePeriod).find(r => r.key === row.key);
+        if (Boolean(state.userSettings?.recipientNoPay) && updated?.hasReceived) {
+          if (!g.payments[g.activePeriod]) g.payments[g.activePeriod] = {};
+          updated.recipientEntries.forEach(entry => {
+            const payAmt = Math.max(0, moneyValue(entry.payAmt));
+            g.payments[g.activePeriod][entry.member.id] = {
+              paidAt: nowIso,
+              amount: payAmt,
+              installments: [{ amount: payAmt, paidAt: nowIso }]
+            };
+          });
+        }
+      }
+      saveState();
+      const keepOpen = pendingPartialAction;
+      render();
+      const refreshed = getAggregatedMembersForPeriod(g, g.activePeriod).find(r => r.key === keepOpen.key);
+      const nextDone = keepOpen.kind === "pay" ? refreshed?.paidAmount : refreshed?.receivedAmount;
+      const nextRequired = keepOpen.kind === "pay" ? refreshed?.totalPayPerPeriod : refreshed?.periodReceiveAmount;
+      if (refreshed && !coversAmount(nextDone, nextRequired)) {
+        pendingPartialAction = keepOpen;
+        fillPartialModal();
+        openModal("partialAmountModal");
+      } else {
+        closeModal("partialAmountModal");
+      }
+    });
+
     document.getElementById("openNewGam3iaBtn").addEventListener("click", () => {
       document.getElementById("newGam3iaNameInput").value = "";
       document.getElementById("newGam3iaAmountInput").value = "1000";
@@ -3201,8 +3772,13 @@
       });
     });
 
+    document.addEventListener("click", () => {
+      closeAllSplitMenus();
+    });
+
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        closeAllSplitMenus();
         const openModals = [...document.querySelectorAll(".modal-backdrop.open")];
         const topModal = openModals[openModals.length - 1];
         if (topModal) closeModal(topModal.id);
