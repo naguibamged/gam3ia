@@ -222,7 +222,7 @@
         border-radius: 14px;
       }
       .stats {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 10px;
       }
       .toolbar-actions {
@@ -2812,6 +2812,8 @@
           <div class="stat"><div class="label">الجمعيات</div><div class="value">0</div></div>
           <div class="stat"><div class="label">إجمالي قبض الدور</div><div class="value">${formatMoney(0)}</div></div>
           <div class="stat"><div class="label">المحصّل</div><div class="value">${formatMoney(0)}</div></div>
+          <div class="stat"><div class="label">المدفوع</div><div class="value">${formatMoney(0)}</div></div>
+          <div class="stat"><div class="label">المتبقي</div><div class="value">${formatMoney(0)}</div></div>
           <div class="stat"><div class="label">مستلمو الدور</div><div class="value">—</div></div>
         `;
         document.getElementById("periodTitle").textContent = "قائمة الأعضاء";
@@ -2838,6 +2840,8 @@
 
       const potAmount = getRoundPotAmount(g, g.activePeriod);
       const paidAmount = aggregatedRows.reduce((sum, row) => sum + (row.isAllPaid ? row.totalPayPerPeriod : 0), 0);
+      const paidOutAmount = aggregatedRows.reduce((sum, row) => sum + (row.hasReceived ? row.periodReceiveAmount : 0), 0);
+      const remainingAmount = paidAmount - paidOutAmount;
       const recipients = aggregatedRows.filter(row => row.isRecipientInPeriod);
       const recipientNames = recipients.map(r => r.name).join("، ");
 
@@ -2894,6 +2898,14 @@
         <div class="stat">
           <div class="label">المحصّل (دور ${g.activePeriod})</div>
           <div class="value">${formatMoney(paidAmount)}</div>
+        </div>
+        <div class="stat">
+          <div class="label">المدفوع (دور ${g.activePeriod})</div>
+          <div class="value">${formatMoney(paidOutAmount)}</div>
+        </div>
+        <div class="stat">
+          <div class="label">المتبقي (دور ${g.activePeriod})</div>
+          <div class="value">${formatMoney(remainingAmount)}</div>
         </div>
         <div class="stat">
           <div class="label">مستلمو الدور ${g.activePeriod}</div>
