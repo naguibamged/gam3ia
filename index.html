@@ -859,9 +859,9 @@
         <div class="toolbar-actions">
           <button type="button" class="primary" id="openAddMemberBtn">👤 إضافة عضو</button>
           <button type="button" id="openGam3iaSettingsBtn">🛠️ إعدادات الجمعية</button>
-          <button type="button" id="exportGam3iaExcelBtn">نسخ احتياطي</button>
-          <button type="button" id="importGam3iaExcelBtn">استيراد</button>
-          <input type="file" id="importGam3iaExcelInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+          <button type="button" id="exportGam3iaJsonBtn">نسخ احتياطي</button>
+          <button type="button" id="importGam3iaJsonBtn">استيراد</button>
+          <input type="file" id="importGam3iaJsonInput" accept=".json,application/json" hidden />
         </div>
 
         <div class="sub" id="gam3iaSummary" style="margin-top: 8px;"></div>
@@ -899,10 +899,10 @@
         <div class="people-header-row">
           <h2 style="margin: 0;">👥 إدارة الأشخاص</h2>
           <div class="people-header-actions">
-            <button type="button" class="sm" id="exportPeopleExcelBtn">نسخ احتياطي</button>
-            <button type="button" class="sm" id="importPeopleExcelBtn">استيراد</button>
+            <button type="button" class="sm" id="exportPeopleJsonBtn">نسخ احتياطي</button>
+            <button type="button" class="sm" id="importPeopleJsonBtn">استيراد</button>
           </div>
-          <input type="file" id="importPeopleExcelInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+          <input type="file" id="importPeopleJsonInput" accept=".json,application/json" hidden />
         </div>
         <div class="sub">أضف أسماء الأشخاص الذين تشارك معهم أو تعدّل أو تحذف الأسماء المحفوظة. بياناتك تُحفظ تلقائياً على جهازك.</div>
 
@@ -2439,7 +2439,7 @@
 
     function renderPeopleTab() {
       const container = document.getElementById("peopleTabList");
-      const exportBtn = document.getElementById("exportPeopleExcelBtn");
+      const exportBtn = document.getElementById("exportPeopleJsonBtn");
       exportBtn.disabled = !Array.isArray(state.savedPeople) || state.savedPeople.length === 0;
 
       if (!Array.isArray(state.savedPeople) || state.savedPeople.length === 0) {
@@ -2461,193 +2461,15 @@
       `).join("");
     }
 
-    /* ---------------- Pure JS XLSX Builder (.xlsx) ---------------- */
-    function escapeXml(val) {
-      return String(val ?? "")
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;")
-        .replaceAll("'", "&apos;");
+    /* ---------------- JSON backup / restore ---------------- */
+    const BACKUP_VERSION = 1;
+
+    function cloneJson(value) {
+      return JSON.parse(JSON.stringify(value ?? null));
     }
 
-    function colIndexToLetter(colIdx) {
-      let s = "";
-      let n = colIdx + 1;
-      while (n > 0) {
-        const rem = (n - 1) % 26;
-        s = String.fromCharCode(65 + rem) + s;
-        n = Math.floor((n - 1) / 26);
-      }
-      return s;
-    }
-
-    function buildWorksheetXml(rows) {
-      const xmlRows = rows.map((row, rIdx) => {
-        const cells = row.map((cell, cIdx) => {
-          const ref = `${colIndexToLetter(cIdx)}${rIdx + 1}`;
-          if (typeof cell === "number" && Number.isFinite(cell)) {
-            return `<c r="${ref}"><v>${cell}</v></c>`;
-          }
-          return `<c r="${ref}" t="inlineStr"><is><t>${escapeXml(cell ?? "")}</t></is></c>`;
-        }).join("");
-        return `<row r="${rIdx + 1}">${cells}</row>`;
-      }).join("");
-
-      return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-        `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
-        `<sheetViews><sheetView rightToLeft="1" tabSelected="1" workbookViewId="0"/></sheetViews>` +
-        `<sheetData>${xmlRows}</sheetData>` +
-        `</worksheet>`;
-    }
-
-    const CRC_TABLE = (() => {
-      const tbl = new Uint32Array(256);
-      for (let i = 0; i < 256; i++) {
-        let c = i;
-        for (let k = 0; k < 8; k++) {
-          c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-        }
-        tbl[i] = c >>> 0;
-      }
-      return tbl;
-    })();
-
-    function crc32(bytes) {
-      let c = 0xffffffff;
-      for (let i = 0; i < bytes.length; i++) {
-        c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-      }
-      return (c ^ 0xffffffff) >>> 0;
-    }
-
-    function createZipBlob(files) {
-      const encoder = new TextEncoder();
-      const localParts = [];
-      const centralParts = [];
-      let offset = 0;
-
-      files.forEach(file => {
-        const nameBytes = encoder.encode(file.name);
-        const dataBytes = typeof file.data === "string" ? encoder.encode(file.data) : file.data;
-        const sum = crc32(dataBytes);
-
-        const localHeader = new Uint8Array(30 + nameBytes.length);
-        const lv = new DataView(localHeader.buffer);
-        lv.setUint32(0, 0x04034b50, true);
-        lv.setUint16(4, 20, true);
-        lv.setUint16(6, 0x0800, true);
-        lv.setUint16(8, 0, true);
-        lv.setUint16(10, 0, true);
-        lv.setUint16(12, 0, true);
-        lv.setUint32(14, sum, true);
-        lv.setUint32(18, dataBytes.length, true);
-        lv.setUint32(22, dataBytes.length, true);
-        lv.setUint16(26, nameBytes.length, true);
-        lv.setUint16(28, 0, true);
-        localHeader.set(nameBytes, 30);
-
-        localParts.push(localHeader, dataBytes);
-
-        const centralHeader = new Uint8Array(46 + nameBytes.length);
-        const cv = new DataView(centralHeader.buffer);
-        cv.setUint32(0, 0x02014b50, true);
-        cv.setUint16(4, 20, true);
-        cv.setUint16(6, 20, true);
-        cv.setUint16(8, 0x0800, true);
-        cv.setUint16(10, 0, true);
-        cv.setUint16(12, 0, true);
-        cv.setUint16(14, 0, true);
-        cv.setUint32(16, sum, true);
-        cv.setUint32(20, dataBytes.length, true);
-        cv.setUint32(24, dataBytes.length, true);
-        cv.setUint16(28, nameBytes.length, true);
-        cv.setUint16(30, 0, true);
-        cv.setUint16(32, 0, true);
-        cv.setUint16(34, 0, true);
-        cv.setUint16(36, 0, true);
-        cv.setUint32(38, 0, true);
-        cv.setUint32(42, offset, true);
-        centralHeader.set(nameBytes, 46);
-
-        centralParts.push(centralHeader);
-        offset += localHeader.length + dataBytes.length;
-      });
-
-      const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
-      const eocd = new Uint8Array(22);
-      const ev = new DataView(eocd.buffer);
-      ev.setUint32(0, 0x06054b50, true);
-      ev.setUint16(4, 0, true);
-      ev.setUint16(6, 0, true);
-      ev.setUint16(8, files.length, true);
-      ev.setUint16(10, files.length, true);
-      ev.setUint32(12, centralSize, true);
-      ev.setUint32(16, offset, true);
-      ev.setUint16(20, 0, true);
-
-      return new Blob([...localParts, ...centralParts, eocd], {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-      });
-    }
-
-    function sanitizeSheetTitle(title, fallback) {
-      const cleaned = String(title || fallback)
-        .replace(/[\\/?*[\]:]/g, " ")
-        .trim()
-        .slice(0, 31);
-      return cleaned || fallback;
-    }
-
-    function downloadXlsx(sheets, filename) {
-      const safeSheets = sheets.map((sh, idx) => ({
-        name: sanitizeSheetTitle(sh.name, `Sheet${idx + 1}`),
-        rows: sh.rows
-      }));
-
-      const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-        `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
-        `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
-        `<Default Extension="xml" ContentType="application/xml"/>` +
-        safeSheets.map((_, i) =>
-          `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-package.spreadsheetml.worksheet+xml"/>`
-        ).join("") +
-        `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-package.spreadsheetml.sheet.main+xml"/>` +
-        `</Types>`;
-
-      const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-        `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
-        `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>` +
-        `</Relationships>`;
-
-      const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-        `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
-        `<sheets>` +
-        safeSheets.map((sh, i) =>
-          `<sheet name="${escapeXml(sh.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`
-        ).join("") +
-        `</sheets>` +
-        `</workbook>`;
-
-      const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-        `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
-        safeSheets.map((_, i) =>
-          `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`
-        ).join("") +
-        `</Relationships>`;
-
-      const zipFiles = [
-        { name: "[Content_Types].xml", data: contentTypes },
-        { name: "_rels/.rels", data: rootRels },
-        { name: "xl/workbook.xml", data: workbookXml },
-        { name: "xl/_rels/workbook.xml.rels", data: workbookRels },
-        ...safeSheets.map((sh, i) => ({
-          name: `xl/worksheets/sheet${i + 1}.xml`,
-          data: buildWorksheetXml(sh.rows)
-        }))
-      ];
-
-      const blob = createZipBlob(zipFiles);
+    function downloadJson(data, filename) {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -2658,69 +2480,17 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
-    const BACKUP_VERSION = 1;
-
-    function sheetWithLabels(keys, labels, dataRows) {
-      return [keys, labels, ...dataRows];
+    async function readJsonBackup(file) {
+      const parsed = JSON.parse(await file.text());
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("bad-json");
+      }
+      return parsed;
     }
 
-    function metaSheetRows(pairs) {
-      return sheetWithLabels(
-        ["key", "value"],
-        ["المفتاح", "القيمة"],
-        pairs
-      );
-    }
-
-    function boolText(value) {
-      return value ? "true" : "false";
-    }
-
-    function collectPaymentRows(g) {
-      const rows = [];
-      const payments = g.payments || {};
-      Object.keys(payments).forEach(period => {
-        const bucket = payments[period] || {};
-        Object.keys(bucket).forEach(memberId => {
-          const rec = bucket[memberId];
-          if (!rec || !memberId) return;
-          const amount = typeof rec.amount === "number" && Number.isFinite(rec.amount) ? rec.amount : "";
-          const installments = Array.isArray(rec.installments) ? JSON.stringify(rec.installments) : "";
-          rows.push([Number(period), memberId, rec.paidAt || "", amount, installments]);
-        });
-      });
-      rows.sort((a, b) => a[0] - b[0] || String(a[1]).localeCompare(String(b[1])));
-      return rows;
-    }
-
-    function collectReceiptRows(g) {
-      const rows = [];
-      const receipts = g.receipts || {};
-      Object.keys(receipts).forEach(period => {
-        const rec = receipts[period];
-        if (!rec) return;
-        const seen = new Set();
-        if (rec.byMember && typeof rec.byMember === "object") {
-          Object.keys(rec.byMember).forEach(memberId => {
-            const item = rec.byMember[memberId];
-            if (!item || !memberId) return;
-            seen.add(memberId);
-            const amount = typeof item.amount === "number" && Number.isFinite(item.amount) ? item.amount : "";
-            const installments = Array.isArray(item.installments) ? JSON.stringify(item.installments) : "";
-            rows.push([Number(period), memberId, item.receivedAt || "", amount, installments]);
-          });
-        }
-        if (rec.memberId && !seen.has(rec.memberId)) {
-          rows.push([Number(period), rec.memberId, rec.receivedAt || "", "", ""]);
-        }
-      });
-      rows.sort((a, b) => a[0] - b[0] || String(a[1]).localeCompare(String(b[1])));
-      return rows;
-    }
-
-    function collectGam3iaPeopleRows(g) {
+    function collectGam3iaPeople(g) {
       const seen = new Set();
-      const rows = [];
+      const people = [];
       (g.members || []).forEach(m => {
         const saved = m.personId ? state.savedPeople.find(p => p.id === m.personId) : null;
         const id = saved ? saved.id : (m.personId || "");
@@ -2729,287 +2499,52 @@
         const key = id || normalizeNameKey(name);
         if (seen.has(key)) return;
         seen.add(key);
-        rows.push([id, name]);
+        people.push({ id, name });
       });
-      return rows;
+      return people;
     }
 
-    function exportPeopleToExcel() {
+    function exportPeopleToJson() {
       if (!Array.isArray(state.savedPeople) || state.savedPeople.length === 0) return;
-      downloadXlsx([
-        {
-          name: "meta",
-          rows: metaSheetRows([
-            ["backupKind", "people"],
-            ["version", BACKUP_VERSION]
-          ])
-        },
-        {
-          name: "people",
-          rows: sheetWithLabels(
-            ["id", "name"],
-            ["المعرف", "الاسم"],
-            state.savedPeople.map(p => [p.id, p.name])
-          )
-        }
-      ], "قائمة_الأشخاص.xlsx");
+      downloadJson({
+        backupKind: "people",
+        version: BACKUP_VERSION,
+        people: state.savedPeople.map(p => ({ id: p.id, name: p.name }))
+      }, "قائمة_الأشخاص.json");
     }
 
-    function exportActiveGam3iaToExcel() {
+    function exportActiveGam3iaToJson() {
       const g = getActiveGam3ia();
       if (!g) return;
-      const settings = state.userSettings || {};
       const safeFile = (g.title || "جمعية").replace(/[\\/:*?"<>|]/g, "_");
-      downloadXlsx([
-        {
-          name: "meta",
-          rows: metaSheetRows([
-            ["backupKind", "gam3ia"],
-            ["version", BACKUP_VERSION],
-            ["id", g.id],
-            ["title", g.title || ""],
-            ["amountPerPeriod", getRoundBaseInstallment(g)],
-            ["totalPlaces", Math.max(1, Number(g.totalPlaces || 1))],
-            ["periodUnit", g.periodUnit || "month"],
-            ["startDate", g.startDate || ""],
-            ["activePeriod", Math.max(1, Number(g.activePeriod || 1))],
-            ["recipientNoPay", boolText(settings.recipientNoPay)],
-            ["deductRecipientShare", boolText(settings.deductRecipientShare)],
-            ["showSummaryCol", boolText(settings.showSummaryCol)]
-          ])
-        },
-        {
-          name: "members",
-          rows: sheetWithLabels(
-            ["id", "personId", "name", "payoutRound", "payAmount"],
-            ["معرف العضو", "معرف الشخص", "الاسم", "دور القبض", "قسط الدفع"],
-            getSortedMembers(g).map(m => [
-              m.id,
-              m.personId || "",
-              m.name || "",
-              Number(m.payoutRound) || 1,
-              getMemberPayAmount(g, m)
-            ])
-          )
-        },
-        {
-          name: "payments",
-          rows: sheetWithLabels(
-            ["period", "memberId", "paidAt", "amount", "installments"],
-            ["الدور", "معرف العضو", "وقت الدفع", "المبلغ", "الدفعات"],
-            collectPaymentRows(g)
-          )
-        },
-        {
-          name: "receipts",
-          rows: sheetWithLabels(
-            ["period", "memberId", "receivedAt", "amount", "installments"],
-            ["الدور", "معرف العضو", "وقت الاستلام", "المبلغ", "الدفعات"],
-            collectReceiptRows(g)
-          )
-        },
-        {
-          name: "people",
-          rows: sheetWithLabels(
-            ["id", "name"],
-            ["المعرف", "الاسم"],
-            collectGam3iaPeopleRows(g)
-          )
+      downloadJson({
+        backupKind: "gam3ia",
+        version: BACKUP_VERSION,
+        userSettings: cloneJson(normalizeUserSettings(state.userSettings)),
+        people: collectGam3iaPeople(g),
+        gam3ia: {
+          id: g.id,
+          title: g.title || "",
+          amountPerPeriod: getRoundBaseInstallment(g),
+          totalPlaces: Math.max(1, Number(g.totalPlaces || 1)),
+          periodUnit: g.periodUnit || "month",
+          startDate: g.startDate || "",
+          activePeriod: Math.max(1, Number(g.activePeriod || 1)),
+          members: cloneJson(getSortedMembers(g).map(m => ({
+            id: m.id,
+            personId: m.personId || "",
+            name: m.name || "",
+            payoutRound: Number(m.payoutRound) || 1,
+            payAmount: getMemberPayAmount(g, m)
+          }))),
+          payments: cloneJson(g.payments || {}),
+          receipts: cloneJson(g.receipts || {})
         }
-      ], `${safeFile}_نسخة.xlsx`);
+      }, `${safeFile}_نسخة.json`);
     }
 
-    function xmlElements(parent, name) {
-      if (!parent || !parent.getElementsByTagNameNS) return [];
-      return [...parent.getElementsByTagNameNS("*", name)];
-    }
-
-    function cellRefToCol(ref) {
-      const match = String(ref || "").match(/^([A-Z]+)/i);
-      if (!match) return 0;
-      let n = 0;
-      const letters = match[1].toUpperCase();
-      for (let i = 0; i < letters.length; i++) {
-        n = n * 26 + (letters.charCodeAt(i) - 64);
-      }
-      return n - 1;
-    }
-
-    function parseSharedStrings(xml) {
-      const doc = new DOMParser().parseFromString(xml, "application/xml");
-      return xmlElements(doc, "si").map(si =>
-        xmlElements(si, "t").map(node => node.textContent || "").join("")
-      );
-    }
-
-    function cellValue(cell, sharedStrings) {
-      const kind = cell.getAttribute("t") || "n";
-      if (kind === "inlineStr") {
-        return xmlElements(cell, "t").map(node => node.textContent || "").join("");
-      }
-      const rawNode = xmlElements(cell, "v")[0];
-      const raw = rawNode ? rawNode.textContent || "" : "";
-      if (kind === "s") {
-        const idx = Number(raw);
-        return sharedStrings[idx] ?? "";
-      }
-      if (kind === "b") return raw === "1" ? "true" : "false";
-      if (kind === "str") return raw;
-      if (raw === "") return "";
-      const num = Number(raw);
-      return Number.isFinite(num) ? num : raw;
-    }
-
-    function parseSheetRows(xml, sharedStrings) {
-      const doc = new DOMParser().parseFromString(xml, "application/xml");
-      const rows = [];
-      xmlElements(doc, "row").forEach(rowEl => {
-        const rIdx = Number(rowEl.getAttribute("r") || 0);
-        const row = [];
-        xmlElements(rowEl, "c").forEach(cell => {
-          const col = cellRefToCol(cell.getAttribute("r") || "");
-          while (row.length <= col) row.push("");
-          row[col] = cellValue(cell, sharedStrings);
-        });
-        if (rIdx > 0) {
-          while (rows.length < rIdx - 1) rows.push([]);
-          rows[rIdx - 1] = row;
-        } else {
-          rows.push(row);
-        }
-      });
-      return rows;
-    }
-
-    async function inflateRaw(bytes) {
-      if (typeof DecompressionStream !== "function") {
-        throw new Error("inflate-unsupported");
-      }
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-      const buf = await new Response(stream).arrayBuffer();
-      return new Uint8Array(buf);
-    }
-
-    async function unzipEntries(buffer) {
-      const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      let eocd = -1;
-      const min = Math.max(0, bytes.length - 22 - 65535);
-      for (let i = bytes.length - 22; i >= min; i--) {
-        if (view.getUint32(i, true) === 0x06054b50) {
-          eocd = i;
-          break;
-        }
-      }
-      if (eocd < 0) throw new Error("bad-zip");
-      const entryCount = view.getUint16(eocd + 10, true);
-      const cdOffset = view.getUint32(eocd + 16, true);
-      if (cdOffset >= bytes.length) throw new Error("bad-zip");
-      const files = [];
-      let cursor = cdOffset;
-      for (let n = 0; n < entryCount; n++) {
-        if (cursor + 46 > bytes.length || view.getUint32(cursor, true) !== 0x02014b50) {
-          throw new Error("bad-zip");
-        }
-        const method = view.getUint16(cursor + 10, true);
-        const compSize = view.getUint32(cursor + 20, true);
-        const nameLen = view.getUint16(cursor + 28, true);
-        const extraLen = view.getUint16(cursor + 30, true);
-        const commentLen = view.getUint16(cursor + 32, true);
-        const localOff = view.getUint32(cursor + 42, true);
-        const name = new TextDecoder("utf-8").decode(bytes.subarray(cursor + 46, cursor + 46 + nameLen));
-        if (localOff + 30 > bytes.length || view.getUint32(localOff, true) !== 0x04034b50) {
-          throw new Error("bad-zip");
-        }
-        const localNameLen = view.getUint16(localOff + 26, true);
-        const localExtraLen = view.getUint16(localOff + 28, true);
-        const dataStart = localOff + 30 + localNameLen + localExtraLen;
-        const compressed = bytes.subarray(dataStart, dataStart + compSize);
-        let data;
-        if (method === 0) data = compressed;
-        else if (method === 8) data = await inflateRaw(compressed);
-        else throw new Error("zip-method");
-        files.push({ name, data });
-        cursor += 46 + nameLen + extraLen + commentLen;
-      }
-      return files;
-    }
-
-    function resolveSheetTarget(target) {
-      let path = String(target || "").replace(/\\/g, "/").replace(/^\//, "");
-      if (!path) return "";
-      if (path.startsWith("xl/")) return path;
-      if (path.startsWith("../")) path = path.replace(/^(\.\.\/)+/, "");
-      if (path.startsWith("xl/")) return path;
-      return `xl/${path.replace(/^\.\//, "")}`;
-    }
-
-    async function readXlsxSheets(arrayBuffer) {
-      const files = await unzipEntries(arrayBuffer);
-      const byName = new Map(files.map(file => [file.name.replace(/^\/+/, ""), file]));
-      const decoder = new TextDecoder("utf-8");
-      const textOf = (path) => {
-        const file = byName.get(String(path || "").replace(/^\/+/, ""));
-        return file ? decoder.decode(file.data) : "";
-      };
-      const workbookXml = textOf("xl/workbook.xml");
-      if (!workbookXml) throw new Error("bad-xlsx");
-      const wbDoc = new DOMParser().parseFromString(workbookXml, "application/xml");
-      const relsDoc = new DOMParser().parseFromString(textOf("xl/_rels/workbook.xml.rels"), "application/xml");
-      const rels = new Map();
-      xmlElements(relsDoc, "Relationship").forEach(rel => {
-        rels.set(rel.getAttribute("Id"), rel.getAttribute("Target"));
-      });
-      const sharedXml = textOf("xl/sharedStrings.xml");
-      const sharedStrings = sharedXml ? parseSharedStrings(sharedXml) : [];
-      const sheets = {};
-      xmlElements(wbDoc, "sheet").forEach(sheet => {
-        const name = sheet.getAttribute("name") || "";
-        const ridAttr = [...sheet.attributes].find(attr => attr.localName === "id");
-        const target = resolveSheetTarget(ridAttr ? rels.get(ridAttr.value) : "");
-        const xml = target ? textOf(target) : "";
-        sheets[name] = xml ? parseSheetRows(xml, sharedStrings) : [];
-      });
-      return sheets;
-    }
-
-    function rowsToRecords(rows) {
-      if (!Array.isArray(rows) || rows.length === 0) return [];
-      const keys = (rows[0] || []).map(key => String(key || "").trim());
-      const records = [];
-      for (let i = 2; i < rows.length; i++) {
-        const row = rows[i] || [];
-        if (row.every(cell => cell === "" || cell == null)) continue;
-        const rec = {};
-        let hasValue = false;
-        keys.forEach((key, idx) => {
-          if (!key) return;
-          const value = row[idx] ?? "";
-          rec[key] = value;
-          if (value !== "" && value != null) hasValue = true;
-        });
-        if (hasValue) records.push(rec);
-      }
-      return records;
-    }
-
-    function metaToMap(rows) {
-      const map = {};
-      rowsToRecords(rows).forEach(rec => {
-        const key = String(rec.key || "").trim();
-        if (key) map[key] = rec.value;
-      });
-      return map;
-    }
-
-    function parseBool(value) {
-      if (typeof value === "boolean") return value;
-      const text = String(value).trim().toLowerCase();
-      return text === "true" || text === "1" || text === "yes";
-    }
-
-    function isSupportedBackup(meta, kind) {
-      return String(meta.backupKind || "") === kind && Number(meta.version) === BACKUP_VERSION;
+    function isSupportedBackup(backup, kind) {
+      return String(backup.backupKind || "") === kind && Number(backup.version) === BACKUP_VERSION;
     }
 
     function renamePersonEverywhere(person, nextName) {
@@ -3025,6 +2560,7 @@
       const skipped = [];
       const idMap = new Map();
       records.forEach(rec => {
+        if (!rec || typeof rec !== "object") return;
         const importedId = String(rec.id || "").trim();
         const name = String(rec.name || "").trim();
         if (!importedId && !name) return;
@@ -3056,18 +2592,12 @@
       return { skipped, idMap };
     }
 
-    function settingsFromMeta(meta) {
-      const raw = { ...state.userSettings };
-      if (meta.recipientNoPay !== undefined && meta.recipientNoPay !== "") {
-        raw.recipientNoPay = parseBool(meta.recipientNoPay);
-      }
-      if (meta.deductRecipientShare !== undefined && meta.deductRecipientShare !== "") {
-        raw.deductRecipientShare = parseBool(meta.deductRecipientShare);
-      }
-      if (meta.showSummaryCol !== undefined && meta.showSummaryCol !== "") {
-        raw.showSummaryCol = parseBool(meta.showSummaryCol);
-      }
-      return normalizeUserSettings(raw);
+    function settingsFromBackup(userSettings) {
+      const imported = userSettings && typeof userSettings === "object" ? userSettings : {};
+      return normalizeUserSettings({
+        ...state.userSettings,
+        ...imported
+      });
     }
 
     function periodKey(value) {
@@ -3106,27 +2636,75 @@
       return out;
     }
 
-    function buildGam3iaFromBackup(meta, members, payments, receipts, idMap) {
-      const periodUnit = ["month", "week", "day"].includes(String(meta.periodUnit))
-        ? String(meta.periodUnit)
+    function sanitizeImportedPayments(raw) {
+      const payments = {};
+      if (!raw || typeof raw !== "object") return payments;
+      Object.keys(raw).forEach(periodValue => {
+        const bucket = raw[periodValue];
+        if (!bucket || typeof bucket !== "object") return;
+        const period = periodKey(periodValue);
+        if (!period) return;
+        payments[period] = {};
+        Object.keys(bucket).forEach(memberIdValue => {
+          const memberId = String(memberIdValue || "").trim();
+          const rec = bucket[memberIdValue];
+          if (!memberId || !rec || typeof rec !== "object") return;
+          payments[period][memberId] = buildImportedMoneyRecord(rec, "paidAt");
+        });
+      });
+      return payments;
+    }
+
+    function sanitizeImportedReceipts(raw) {
+      const receipts = {};
+      if (!raw || typeof raw !== "object") return receipts;
+      Object.keys(raw).forEach(periodValue => {
+        const rec = raw[periodValue];
+        if (!rec || typeof rec !== "object") return;
+        const period = periodKey(periodValue);
+        if (!period) return;
+        const byMember = {};
+        if (rec.byMember && typeof rec.byMember === "object") {
+          Object.keys(rec.byMember).forEach(memberIdValue => {
+            const memberId = String(memberIdValue || "").trim();
+            const item = rec.byMember[memberIdValue];
+            if (!memberId || !item || typeof item !== "object") return;
+            byMember[memberId] = buildImportedMoneyRecord(item, "receivedAt");
+          });
+        }
+        if (rec.memberId && !byMember[String(rec.memberId)]) {
+          const memberId = String(rec.memberId).trim();
+          if (memberId) byMember[memberId] = buildImportedMoneyRecord(rec, "receivedAt");
+        }
+        receipts[period] = { byMember };
+      });
+      return receipts;
+    }
+
+    function buildGam3iaFromBackup(rawGam3ia, idMap) {
+      const source = rawGam3ia && typeof rawGam3ia === "object" ? rawGam3ia : {};
+      const periodUnit = ["month", "week", "day"].includes(String(source.periodUnit))
+        ? String(source.periodUnit)
         : "month";
-      const totalPlaces = Math.max(1, Math.min(60, Number(meta.totalPlaces) || 1));
-      let activePeriod = Math.max(1, Number(meta.activePeriod) || 1);
+      const totalPlaces = Math.max(1, Math.min(60, Number(source.totalPlaces) || 1));
+      let activePeriod = Math.max(1, Number(source.activePeriod) || 1);
       if (activePeriod > totalPlaces) activePeriod = 1;
       const g = {
-        id: String(meta.id || "").trim() || crypto.randomUUID(),
-        title: String(meta.title || "").trim() || "جمعية",
-        amountPerPeriod: Math.max(1, Number(meta.amountPerPeriod) || 1000),
+        id: String(source.id || "").trim() || crypto.randomUUID(),
+        title: String(source.title || "").trim() || "جمعية",
+        amountPerPeriod: Math.max(1, Number(source.amountPerPeriod) || 1000),
         totalPlaces,
         periodUnit,
-        startDate: String(meta.startDate || "").trim() || new Date().toISOString().slice(0, 10),
+        startDate: String(source.startDate || "").trim() || new Date().toISOString().slice(0, 10),
         activePeriod,
         members: [],
         payments: {},
         receipts: {}
       };
 
+      const members = Array.isArray(source.members) ? source.members : [];
       members.forEach(rec => {
+        if (!rec || typeof rec !== "object") return;
         const name = String(rec.name || "").trim();
         let personId = String(rec.personId || "").trim();
         if (!name && !personId && !rec.id) return;
@@ -3148,30 +2726,15 @@
         });
       });
 
-      payments.forEach(rec => {
-        const period = periodKey(rec.period);
-        const memberId = String(rec.memberId || "").trim();
-        if (!period || !memberId) return;
-        if (!g.payments[period]) g.payments[period] = {};
-        g.payments[period][memberId] = buildImportedMoneyRecord(rec, "paidAt");
-      });
-
-      receipts.forEach(rec => {
-        const period = periodKey(rec.period);
-        const memberId = String(rec.memberId || "").trim();
-        if (!period || !memberId) return;
-        if (!g.receipts[period]) g.receipts[period] = { byMember: {} };
-        if (!g.receipts[period].byMember) g.receipts[period].byMember = {};
-        g.receipts[period].byMember[memberId] = buildImportedMoneyRecord(rec, "receivedAt");
-      });
-
+      g.payments = sanitizeImportedPayments(source.payments);
+      g.receipts = sanitizeImportedReceipts(source.receipts);
       return g;
     }
 
     function importReadError() {
       showNoticeModal(
         "تعذر الاستيراد",
-        "تعذر قراءة ملف Excel. تأكد أنه نسخة احتياطية من هذا التطبيق."
+        "تعذر قراءة ملف JSON. تأكد أنه نسخة احتياطية من هذا التطبيق."
       );
     }
 
@@ -3183,19 +2746,18 @@
     }
 
     async function handlePeopleImportFile(file) {
-      let sheets;
+      let backup;
       try {
-        sheets = await readXlsxSheets(await file.arrayBuffer());
+        backup = await readJsonBackup(file);
       } catch {
         importReadError();
         return;
       }
-      const meta = metaToMap(sheets.meta || []);
-      if (!isSupportedBackup(meta, "people")) {
+      if (!isSupportedBackup(backup, "people") || !Array.isArray(backup.people)) {
         unsupportedBackupNotice("people");
         return;
       }
-      const { skipped } = mergeImportedPeople(rowsToRecords(sheets.people || []));
+      const { skipped } = mergeImportedPeople(backup.people);
       saveState();
       render();
       const extra = skipped.length
@@ -3204,20 +2766,14 @@
       showNoticeModal("تم الاستيراد", `تم استيراد قائمة الأشخاص.${extra}`);
     }
 
-    function applyGam3iaBackup(sheets, meta) {
-      const { skipped, idMap } = mergeImportedPeople(rowsToRecords(sheets.people || []));
-      const built = buildGam3iaFromBackup(
-        meta,
-        rowsToRecords(sheets.members || []),
-        rowsToRecords(sheets.payments || []),
-        rowsToRecords(sheets.receipts || []),
-        idMap
-      );
+    function applyGam3iaBackup(backup) {
+      const { skipped, idMap } = mergeImportedPeople(Array.isArray(backup.people) ? backup.people : []);
+      const built = buildGam3iaFromBackup(backup.gam3ia, idMap);
       const idx = state.gam3iat.findIndex(item => item.id === built.id);
       if (idx >= 0) state.gam3iat[idx] = built;
       else state.gam3iat.push(built);
       state.activeGam3iaId = built.id;
-      state.userSettings = settingsFromMeta(meta);
+      state.userSettings = settingsFromBackup(backup.userSettings);
       saveState();
       render();
       const extra = skipped.length
@@ -3227,33 +2783,32 @@
     }
 
     async function handleGam3iaImportFile(file) {
-      let sheets;
+      let backup;
       try {
-        sheets = await readXlsxSheets(await file.arrayBuffer());
+        backup = await readJsonBackup(file);
       } catch {
         importReadError();
         return;
       }
-      const meta = metaToMap(sheets.meta || []);
-      if (!isSupportedBackup(meta, "gam3ia")) {
+      if (!isSupportedBackup(backup, "gam3ia") || !backup.gam3ia || typeof backup.gam3ia !== "object") {
         unsupportedBackupNotice("gam3ia");
         return;
       }
       const settingsNote = "سيتم تطبيق إعدادات الحساب المحفوظة في الملف: من لا يدفع في دور قبضه، وخصم حصة المستلم، وعمود الملخص.";
-      const title = String(meta.title || "").trim() || "جمعية";
-      const existing = state.gam3iat.find(item => item.id === String(meta.id || "").trim());
+      const title = String(backup.gam3ia.title || "").trim() || "جمعية";
+      const existing = state.gam3iat.find(item => item.id === String(backup.gam3ia.id || "").trim());
       if (existing) {
         showConfirmModal(
           "استبدال الجمعية",
           `الجمعية «${existing.title}» موجودة على هذا الجهاز. استبدالها بهذه النسخة؟ الجمعيات الأخرى لن تُمس. ${settingsNote}`,
-          () => applyGam3iaBackup(sheets, meta)
+          () => applyGam3iaBackup(backup)
         );
         return;
       }
       showConfirmModal(
         "استيراد الجمعية",
         `إضافة «${title}» من النسخة الاحتياطية؟ ${settingsNote}`,
-        () => applyGam3iaBackup(sheets, meta)
+        () => applyGam3iaBackup(backup)
       );
     }
 
@@ -3288,7 +2843,7 @@
       const gam3iaSelect = document.getElementById("gam3iaSelect");
       const openAddMemberBtn = document.getElementById("openAddMemberBtn");
       const openGam3iaSettingsBtn = document.getElementById("openGam3iaSettingsBtn");
-      const exportGam3iaExcelBtn = document.getElementById("exportGam3iaExcelBtn");
+      const exportGam3iaJsonBtn = document.getElementById("exportGam3iaJsonBtn");
       const openDeleteGam3iaModalBtn = document.getElementById("openDeleteGam3iaModalBtn");
       const periodSelect = document.getElementById("periodSelect");
       const mobileList = document.getElementById("mobileMembersList");
@@ -3300,7 +2855,7 @@
         gam3iaSelect.disabled = true;
         openAddMemberBtn.disabled = true;
         openGam3iaSettingsBtn.disabled = true;
-        exportGam3iaExcelBtn.disabled = true;
+        exportGam3iaJsonBtn.disabled = true;
         openDeleteGam3iaModalBtn.disabled = true;
         periodSelect.innerHTML = `<option value="1">لا توجد أدوار</option>`;
         periodSelect.disabled = true;
@@ -3325,7 +2880,7 @@
       gam3iaSelect.disabled = false;
       openAddMemberBtn.disabled = false;
       openGam3iaSettingsBtn.disabled = false;
-      exportGam3iaExcelBtn.disabled = false;
+      exportGam3iaJsonBtn.disabled = false;
       openDeleteGam3iaModalBtn.disabled = false;
       periodSelect.disabled = false;
 
@@ -3582,10 +3137,10 @@
     window.__removeMember = requestRemoveMember;
     window.__openSwap = openSwapModal;
 
-    document.getElementById("exportPeopleExcelBtn").addEventListener("click", exportPeopleToExcel);
-    document.getElementById("exportGam3iaExcelBtn").addEventListener("click", exportActiveGam3iaToExcel);
+    document.getElementById("exportPeopleJsonBtn").addEventListener("click", exportPeopleToJson);
+    document.getElementById("exportGam3iaJsonBtn").addEventListener("click", exportActiveGam3iaToJson);
 
-    function bindExcelImport(buttonId, inputId, handler) {
+    function bindJsonImport(buttonId, inputId, handler) {
       const button = document.getElementById(buttonId);
       const input = document.getElementById(inputId);
       button.addEventListener("click", () => input.click());
@@ -3596,8 +3151,8 @@
       });
     }
 
-    bindExcelImport("importPeopleExcelBtn", "importPeopleExcelInput", handlePeopleImportFile);
-    bindExcelImport("importGam3iaExcelBtn", "importGam3iaExcelInput", handleGam3iaImportFile);
+    bindJsonImport("importPeopleJsonBtn", "importPeopleJsonInput", handlePeopleImportFile);
+    bindJsonImport("importGam3iaJsonBtn", "importGam3iaJsonInput", handleGam3iaImportFile);
 
     document.getElementById("tabGam3iatBtn").addEventListener("click", () => switchTab("gam3iat"));
     document.getElementById("tabPeopleBtn").addEventListener("click", () => switchTab("people"));
