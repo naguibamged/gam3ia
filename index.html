@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#5b34fe" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="الجمعيات" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=10" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icons/crowdfunding.png?v=10" />
-  <link rel="manifest" href="./manifest.webmanifest?v=10" />
-  <link rel="apple-touch-icon" href="./icons/crowdfunding.png?v=10" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=11" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icons/crowdfunding.png?v=11" />
+  <link rel="manifest" href="./manifest.webmanifest?v=11" />
+  <link rel="apple-touch-icon" href="./icons/crowdfunding.png?v=11" />
   <title>منظم الجمعيات</title>
   <style>
     :root {
@@ -140,7 +140,8 @@
       border-color: var(--ok-text);
     }
 
-    button.sm.header-sync-btn[data-state="connecting"] {
+    button.sm.header-sync-btn[data-state="connecting"],
+    button.sm.header-sync-btn[data-state="waiting"] {
       color: var(--accent);
       border-color: var(--accent);
     }
@@ -880,7 +881,8 @@
       color: var(--ok-text);
     }
 
-    .share-status[data-state="connecting"] {
+    .share-status[data-state="connecting"],
+    .share-status[data-state="waiting"] {
       color: var(--accent);
     }
 
@@ -1042,7 +1044,7 @@
 <body>
   <header>
     <div class="brand-box">
-      <img class="brand-logo" src="./icons/crowdfunding.png?v=10" alt="" width="40" height="40" />
+      <img class="brand-logo" src="./icons/crowdfunding.png?v=11" alt="" width="40" height="40" />
       <div>
         <h1>منظم الجمعيات</h1>
         <div class="sub">منظم الجمعيات والادوار وتسجيل الدفع والاستلام</div>
@@ -1507,8 +1509,8 @@
     </div>
   </div>
 
-  <script src="./qrcode.js?v=10"></script>
-  <script src="./jsQR.js?v=10"></script>
+  <script src="./qrcode.js?v=11"></script>
+  <script src="./jsQR.js?v=11"></script>
   <script>
     const STORAGE_KEY = "gam3ia_periods_ar_v20";
     const LEGACY_KEYS = ["gam3ia_periods_ar_v19", "gam3ia_periods_ar_v18", "gam3ia_periods_ar_v17"];
@@ -3856,7 +3858,23 @@
 
     const PEER_SYNC_KEY = "gam3ia_peer_sync_v1";
     const TRYSTERO_NOSTR_URL = "https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm";
+    const PEER_SECP_URL = "./noble-secp256k1.js?v=11";
     const PEER_APP_ID = "gam3ia-pwa";
+    const PEER_RELAY_URLS = [
+      "wss://relay.damus.io",
+      "wss://nos.lol",
+      "wss://relay.primal.net",
+      "wss://relay.nostr.band",
+      "wss://nostr.sathoarder.com",
+      "wss://relay.angor.io",
+      "wss://relay.nostrhub.fr",
+      "wss://soloco.nl"
+    ];
+    const PEER_RELAY_KIND = 20000;
+    const PEER_RELAY_CHUNK_SIZE = 12000;
+    const PEER_HEARTBEAT_MS = 4000;
+    const PEER_PRESENCE_MS = 14000;
+    const PEER_SEEN_TTL_MS = 60000;
 
     const peerSync = {
       applyingRemote: false,
@@ -3867,7 +3885,8 @@
       failed: false,
       roomReady: false,
       conflicts: [],
-      showingConflict: false
+      showingConflict: false,
+      relay: null
     };
 
     let peerState = loadPeerState();
@@ -4350,6 +4369,338 @@
       }
     }
 
+    function peerRelayOnly() {
+      try {
+        if (window.__gam3iaSkipWebRtcSend) return true;
+        return new URLSearchParams(window.location.search).has("relayOnly");
+      } catch {
+        return Boolean(window.__gam3iaSkipWebRtcSend);
+      }
+    }
+
+    function peerRelayReady() {
+      return Boolean(peerSync.relay && peerSync.relay.ready);
+    }
+
+    function peerRelayPeerPresent() {
+      return Boolean(peerSync.relay && Date.now() - peerSync.relay.lastPeerAt < PEER_PRESENCE_MS);
+    }
+
+    function peerHasRemote() {
+      if (!peerRelayOnly() && peerSync.connectedPeerCount > 0) return true;
+      return peerRelayPeerPresent();
+    }
+
+    function peerCanSend() {
+      if (!peerRelayOnly() && peerSync.action && peerSync.connectedPeerCount > 0) return true;
+      return peerRelayReady();
+    }
+
+    function bytesToHex(bytes) {
+      return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function hexToBytes(hex) {
+      const clean = String(hex || "");
+      const out = new Uint8Array(clean.length / 2);
+      for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+      return out;
+    }
+
+    function bytesToBase64(bytes) {
+      let text = "";
+      bytes.forEach(b => { text += String.fromCharCode(b); });
+      return btoa(text);
+    }
+
+    function base64ToBytes(text) {
+      const raw = atob(String(text || ""));
+      const out = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+      return out;
+    }
+
+    async function sha256Bytes(text) {
+      const data = typeof text === "string" ? new TextEncoder().encode(text) : text;
+      return new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+    }
+
+    async function derivePeerRelayKey(password, topic) {
+      const encoder = new TextEncoder();
+      const baseKey = await crypto.subtle.importKey(
+        "raw",
+        encoder.encode(password),
+        "PBKDF2",
+        false,
+        ["deriveKey"]
+      );
+      return crypto.subtle.deriveKey(
+        {
+          name: "PBKDF2",
+          salt: encoder.encode(topic),
+          iterations: 120000,
+          hash: "SHA-256"
+        },
+        baseKey,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["encrypt", "decrypt"]
+      );
+    }
+
+    async function encryptPeerRelayPayload(aesKey, payload) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const plain = new TextEncoder().encode(JSON.stringify(payload));
+      const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aesKey, plain));
+      const packed = new Uint8Array(iv.length + cipher.length);
+      packed.set(iv, 0);
+      packed.set(cipher, iv.length);
+      return packed;
+    }
+
+    async function decryptPeerRelayPayload(aesKey, packed) {
+      if (!packed || packed.length < 13) return null;
+      const iv = packed.slice(0, 12);
+      const cipher = packed.slice(12);
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, cipher);
+      return JSON.parse(new TextDecoder().decode(plain));
+    }
+
+    function prunePeerRelayMaps(relay) {
+      const now = Date.now();
+      relay.seenIds.forEach((seenAt, id) => {
+        if (now - seenAt > PEER_SEEN_TTL_MS) relay.seenIds.delete(id);
+      });
+      relay.chunks.forEach((entry, id) => {
+        if (now - entry.startedAt > PEER_SEEN_TTL_MS) relay.chunks.delete(id);
+      });
+    }
+
+    function markPeerRelayPresence() {
+      if (!peerSync.relay) return;
+      const wasPresent = peerRelayPeerPresent();
+      peerSync.relay.lastPeerAt = Date.now();
+      updatePeerShareUI();
+      if (!wasPresent) {
+        sendPeerHandshake();
+        flushPeerOutbox();
+      }
+    }
+
+    async function handlePeerRelayPlaintext(payload) {
+      if (!payload || typeof payload !== "object") return;
+      if (payload.from && peerSync.relay && payload.from === peerSync.relay.peerId) return;
+      markPeerRelayPresence();
+      if (payload.hb && !payload.hello && !payload.records && !payload.acks) return;
+      handlePeerMessage(payload);
+    }
+
+    async function acceptPeerRelayEnvelope(envelope) {
+      const relay = peerSync.relay;
+      if (!relay || !envelope || envelope.from === relay.peerId) return;
+      prunePeerRelayMaps(relay);
+      if (envelope.n > 1) {
+        const key = `${envelope.from}:${envelope.mid}`;
+        let entry = relay.chunks.get(key);
+        if (!entry) {
+          entry = { startedAt: Date.now(), parts: new Array(envelope.n), got: 0 };
+          relay.chunks.set(key, entry);
+        }
+        if (!entry.parts[envelope.i]) {
+          entry.parts[envelope.i] = envelope.data;
+          entry.got += 1;
+        }
+        if (entry.got < envelope.n) return;
+        relay.chunks.delete(key);
+        envelope = {
+          ...envelope,
+          data: entry.parts.join(""),
+          n: 1,
+          i: 0
+        };
+      }
+      try {
+        const payload = await decryptPeerRelayPayload(relay.aesKey, base64ToBytes(envelope.data));
+        if (payload && typeof payload === "object") payload.from = envelope.from;
+        await handlePeerRelayPlaintext(payload);
+      } catch {
+        /* ignore undecryptable or foreign room traffic */
+      }
+    }
+
+    async function publishPeerRelayEnvelope(envelope) {
+      const relay = peerSync.relay;
+      if (!relay || !relay.secp) return;
+      const content = JSON.stringify(envelope);
+      const createdAt = Math.floor(Date.now() / 1000);
+      const tags = [["t", relay.topic]];
+      const serialized = JSON.stringify([0, relay.pubkeyHex, createdAt, PEER_RELAY_KIND, tags, content]);
+      const idBytes = await sha256Bytes(serialized);
+      const id = bytesToHex(idBytes);
+      const sig = bytesToHex(await relay.secp.schnorr.signAsync(idBytes, relay.secretKey));
+      const event = {
+        id,
+        pubkey: relay.pubkeyHex,
+        created_at: createdAt,
+        kind: PEER_RELAY_KIND,
+        tags,
+        content,
+        sig
+      };
+      const frame = JSON.stringify(["EVENT", event]);
+      relay.sockets.forEach(item => {
+        if (item.socket && item.socket.readyState === WebSocket.OPEN) {
+          try { item.socket.send(frame); } catch { /* ignore */ }
+        }
+      });
+    }
+
+    async function publishPeerRelayPayload(payload) {
+      const relay = peerSync.relay;
+      if (!relay || !relay.ready) return;
+      const packed = await encryptPeerRelayPayload(relay.aesKey, payload);
+      const data = bytesToBase64(packed);
+      const mid = bytesToHex(crypto.getRandomValues(new Uint8Array(8)));
+      if (data.length <= PEER_RELAY_CHUNK_SIZE) {
+        await publishPeerRelayEnvelope({
+          from: relay.peerId,
+          mid,
+          i: 0,
+          n: 1,
+          data
+        });
+        return;
+      }
+      const parts = [];
+      for (let offset = 0; offset < data.length; offset += PEER_RELAY_CHUNK_SIZE) {
+        parts.push(data.slice(offset, offset + PEER_RELAY_CHUNK_SIZE));
+      }
+      for (let i = 0; i < parts.length; i++) {
+        await publishPeerRelayEnvelope({
+          from: relay.peerId,
+          mid,
+          i,
+          n: parts.length,
+          data: parts[i]
+        });
+      }
+    }
+
+    function sendPeerRelaySubscribe(item) {
+      const relay = peerSync.relay;
+      if (!relay || !item.socket || item.socket.readyState !== WebSocket.OPEN) return;
+      const filter = {
+        kinds: [PEER_RELAY_KIND],
+        "#t": [relay.topic],
+        since: Math.floor(Date.now() / 1000) - 60
+      };
+      item.socket.send(JSON.stringify(["REQ", relay.subId, filter]));
+    }
+
+    function closePeerRelaySockets() {
+      const relay = peerSync.relay;
+      if (!relay) return;
+      relay.sockets.forEach(item => {
+        item.closed = true;
+        try { item.socket && item.socket.close(); } catch { /* ignore */ }
+      });
+      relay.sockets = [];
+    }
+
+    function stopPeerRelay() {
+      const relay = peerSync.relay;
+      if (!relay) return;
+      if (relay.heartbeatTimer) window.clearInterval(relay.heartbeatTimer);
+      if (relay.pruneTimer) window.clearInterval(relay.pruneTimer);
+      closePeerRelaySockets();
+      peerSync.relay = null;
+    }
+
+    function connectPeerRelaySocket(url) {
+      const relay = peerSync.relay;
+      if (!relay) return;
+      const item = { url, socket: null, closed: false, opened: false };
+      relay.sockets.push(item);
+      try {
+        item.socket = new WebSocket(url);
+      } catch {
+        return;
+      }
+      item.socket.addEventListener("open", () => {
+        item.opened = true;
+        relay.ready = true;
+        sendPeerRelaySubscribe(item);
+        updatePeerShareUI();
+      });
+      item.socket.addEventListener("message", event => {
+        let parsed;
+        try { parsed = JSON.parse(event.data); } catch { return; }
+        if (!Array.isArray(parsed) || parsed[0] !== "EVENT" || !parsed[2]) return;
+        const nostrEvent = parsed[2];
+        if (!nostrEvent || nostrEvent.kind !== PEER_RELAY_KIND || typeof nostrEvent.content !== "string") return;
+        if (relay.seenIds.has(nostrEvent.id)) return;
+        relay.seenIds.set(nostrEvent.id, Date.now());
+        let envelope;
+        try { envelope = JSON.parse(nostrEvent.content); } catch { return; }
+        acceptPeerRelayEnvelope(envelope);
+      });
+      item.socket.addEventListener("close", () => {
+        if (item.closed || peerSync.relay !== relay) return;
+        window.setTimeout(() => {
+          if (item.closed || peerSync.relay !== relay) return;
+          relay.sockets = relay.sockets.filter(entry => entry !== item);
+          connectPeerRelaySocket(url);
+        }, 1500);
+      });
+    }
+
+    async function startPeerRelay() {
+      if (!peerState.roomId || !peerState.password) return false;
+      if (peerSync.relay && peerSync.relay.ready) return true;
+      stopPeerRelay();
+      const topic = bytesToHex(await sha256Bytes(`${PEER_APP_ID}:${peerState.roomId}:v1`));
+      const secp = await import(PEER_SECP_URL);
+      const keys = secp.schnorr.keygen();
+      const relay = {
+        ready: false,
+        topic,
+        secp,
+        secretKey: keys.secretKey,
+        pubkeyHex: bytesToHex(keys.publicKey),
+        peerId: bytesToHex(crypto.getRandomValues(new Uint8Array(8))),
+        aesKey: await derivePeerRelayKey(peerState.password, topic),
+        sockets: [],
+        seenIds: new Map(),
+        chunks: new Map(),
+        lastPeerAt: 0,
+        heartbeatTimer: 0,
+        pruneTimer: 0,
+        subId: `g${bytesToHex(crypto.getRandomValues(new Uint8Array(4)))}`
+      };
+      peerSync.relay = relay;
+      PEER_RELAY_URLS.forEach(url => connectPeerRelaySocket(url));
+      const started = Date.now();
+      while (Date.now() - started < 8000) {
+        if (peerSync.relay !== relay) return false;
+        if (relay.sockets.some(item => item.opened)) {
+          relay.ready = true;
+          break;
+        }
+        await new Promise(resolve => window.setTimeout(resolve, 120));
+      }
+      if (!relay.ready) {
+        stopPeerRelay();
+        return false;
+      }
+      relay.heartbeatTimer = window.setInterval(() => {
+        if (!peerRelayReady()) return;
+        publishPeerRelayPayload({ hb: true, from: relay.peerId });
+      }, PEER_HEARTBEAT_MS);
+      relay.pruneTimer = window.setInterval(() => prunePeerRelayMaps(relay), 15000);
+      await publishPeerRelayPayload({ hb: true, hello: true, from: relay.peerId, versions: peerState.versions, records: collectPeerRecordsForSend() });
+      return true;
+    }
+
     function getPeerShareStatus() {
       const sharing = Boolean(peerState.roomId && peerState.password);
       if (sharing && peerSync.connecting) {
@@ -4358,8 +4709,11 @@
       if (sharing && peerSync.failed) {
         return { status: "فشل الاتصال", stateName: "failed" };
       }
-      if (sharing && navigator.onLine && peerSync.connectedPeerCount > 0) {
+      if (sharing && navigator.onLine && peerHasRemote()) {
         return { status: "متصل", stateName: "connected" };
+      }
+      if (sharing && navigator.onLine && (peerRelayReady() || peerSync.roomReady)) {
+        return { status: "بانتظار الجهاز الآخر", stateName: "waiting" };
       }
       return { status: "غير متصل", stateName: "offline" };
     }
@@ -4722,16 +5076,25 @@
     }
 
     async function sendPeerPayload(payload) {
-      if (!peerSync.action || peerSync.connectedPeerCount <= 0) return;
-      try {
-        await peerSync.action.send(payload);
-      } catch {
-        updatePeerShareUI();
+      if (!peerCanSend()) return;
+      if (!peerRelayOnly() && peerSync.action && peerSync.connectedPeerCount > 0) {
+        try {
+          await peerSync.action.send(payload);
+        } catch {
+          updatePeerShareUI();
+        }
+      }
+      if (peerRelayReady()) {
+        try {
+          await publishPeerRelayPayload(payload);
+        } catch {
+          updatePeerShareUI();
+        }
       }
     }
 
     function flushPeerOutbox() {
-      if (!peerState.roomId || peerSync.connectedPeerCount <= 0) return;
+      if (!peerState.roomId || !peerHasRemote()) return;
       const records = Object.keys(peerState.outbox).map(id => ({
         id,
         value: peerState.outbox[id].value,
@@ -4922,6 +5285,7 @@
       peerSync.connectedPeerCount = 0;
       peerSync.connecting = false;
       peerSync.roomReady = false;
+      stopPeerRelay();
       if (room) {
         try {
           await room.leave();
@@ -4931,9 +5295,53 @@
       }
     }
 
+    async function startPeerWebrtc() {
+      if (peerRelayOnly()) return false;
+      const { joinRoom } = await import(TRYSTERO_NOSTR_URL);
+      if (!peerState.roomId) return false;
+      const room = joinRoom({
+        appId: PEER_APP_ID,
+        password: peerState.password,
+        identity: "none"
+      }, peerState.roomId);
+      const action = room.makeAction("records");
+      action.onMessage(data => handlePeerMessage(data));
+      room.onPeerJoin(() => {
+        peerSync.connectedPeerCount = Object.keys(room.getPeers() || {}).length;
+        updatePeerShareUI();
+        sendPeerHandshake();
+      });
+      room.onPeerLeave(() => {
+        peerSync.connectedPeerCount = Object.keys(room.getPeers() || {}).length;
+        updatePeerShareUI();
+      });
+      room.onError(error => {
+        const code = error && error.code;
+        if (code === "peer-connect-failed" || code === "handshake-failed" || code === "peer-error") {
+          updatePeerShareUI();
+          return;
+        }
+        if (!peerSync.roomReady && (code === "relay-failed" || code === "identity-failed" || !code)) {
+          if (!peerRelayReady()) {
+            peerSync.failed = true;
+            leavePeerRoom();
+          }
+        }
+        updatePeerShareUI();
+      });
+      peerSync.room = room;
+      peerSync.action = action;
+      await room.ready;
+      peerSync.roomReady = true;
+      peerSync.connectedPeerCount = Object.keys(room.getPeers() || {}).length;
+      if (peerSync.connectedPeerCount > 0) sendPeerHandshake();
+      return true;
+    }
+
     async function connectPeerRoom() {
       if (!peerState.roomId || !peerState.password) return;
-      if (peerSync.room || peerSync.connecting) return;
+      if (peerSync.connecting) return;
+      if (peerSync.room || peerRelayReady()) return;
       if (!navigator.onLine) {
         updatePeerShareUI();
         return;
@@ -4944,41 +5352,23 @@
       peerSync.roomReady = false;
       updatePeerShareUI();
       try {
-        const { joinRoom } = await import(TRYSTERO_NOSTR_URL);
+        const relayPromise = startPeerRelay();
+        const webrtcPromise = startPeerWebrtc().catch(() => false);
+        const relayOk = await relayPromise;
+        const webrtcOk = await webrtcPromise;
         if (!peerState.roomId) return;
-        const room = joinRoom({
-          appId: PEER_APP_ID,
-          password: peerState.password,
-          identity: "none"
-        }, peerState.roomId);
-        const action = room.makeAction("records");
-        action.onMessage(data => handlePeerMessage(data));
-        room.onPeerJoin(() => {
-          peerSync.connectedPeerCount = Object.keys(room.getPeers() || {}).length;
-          updatePeerShareUI();
-          sendPeerHandshake();
-        });
-        room.onPeerLeave(() => {
-          peerSync.connectedPeerCount = Object.keys(room.getPeers() || {}).length;
-          updatePeerShareUI();
-        });
-        room.onError(() => {
-          if (!peerSync.roomReady) {
-            peerSync.failed = true;
-            leavePeerRoom();
-          }
-          updatePeerShareUI();
-        });
-        peerSync.room = room;
-        peerSync.action = action;
-        await room.ready;
-        peerSync.roomReady = true;
+        if (!relayOk && !webrtcOk) {
+          peerSync.failed = true;
+          await leavePeerRoom();
+          return;
+        }
         peerSync.failed = false;
-        peerSync.connectedPeerCount = Object.keys(room.getPeers() || {}).length;
-        if (peerSync.connectedPeerCount > 0) sendPeerHandshake();
+        if (peerHasRemote()) sendPeerHandshake();
       } catch {
-        peerSync.failed = true;
-        await leavePeerRoom();
+        if (!peerRelayReady() && !peerSync.roomReady) {
+          peerSync.failed = true;
+          await leavePeerRoom();
+        }
       } finally {
         peerSync.connecting = false;
         updatePeerShareUI();
@@ -5089,6 +5479,11 @@
     });
     window.addEventListener("offline", () => {
       updatePeerShareUI();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible" || !peerState.roomId) return;
+      if (!peerRelayReady() && !peerSync.room) connectPeerRoom();
+      else if (peerRelayReady()) publishPeerRelayPayload({ hb: true });
     });
     window.addEventListener("hashchange", () => {
       consumePeerShareToken();

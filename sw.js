@@ -1,17 +1,19 @@
-const CACHE = "gam3ia-shell-v10";
+const CACHE = "gam3ia-shell-v11";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./manifest.webmanifest?v=10",
+  "./manifest.webmanifest?v=11",
   "./qrcode.js",
-  "./qrcode.js?v=10",
+  "./qrcode.js?v=11",
   "./jsQR.js",
-  "./jsQR.js?v=10",
+  "./jsQR.js?v=11",
+  "./noble-secp256k1.js",
+  "./noble-secp256k1.js?v=11",
   "./icons/icon-192.png",
-  "./icons/icon-192.png?v=10",
+  "./icons/icon-192.png?v=11",
   "./icons/crowdfunding.png",
-  "./icons/crowdfunding.png?v=10"
+  "./icons/crowdfunding.png?v=11"
 ];
 
 self.addEventListener("install", (event) => {
