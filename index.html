@@ -817,6 +817,107 @@
       color: var(--text);
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
     }
+
+    .share-panel {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      gap: 10px;
+    }
+
+    .share-status {
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    .share-status[data-state="connected"] {
+      color: var(--ok-text);
+    }
+
+    .share-status[data-state="waiting"] {
+      color: var(--warn-text);
+    }
+
+    .share-link-box {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--th-bg);
+      font-size: 0.78rem;
+      overflow-wrap: anywhere;
+      direction: ltr;
+      text-align: left;
+    }
+
+    .share-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .share-qr-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 8px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .share-qr-wrap canvas {
+      width: min(220px, 100%);
+      height: auto;
+      image-rendering: pixelated;
+    }
+
+    .sync-conflict-details {
+      display: grid;
+      gap: 10px;
+      margin: 0 0 4px;
+    }
+
+    .sync-conflict-location {
+      margin: 0;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .sync-conflict-values {
+      display: grid;
+      gap: 8px;
+    }
+
+    .sync-conflict-value {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--th-bg);
+      overflow-wrap: anywhere;
+    }
+
+    .sync-conflict-value .label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .sync-conflict-value .value {
+      font-weight: 700;
+    }
+
+    .sync-conflict-ask {
+      margin: 0;
+      font-weight: 600;
+    }
+
+    @media (min-width: 420px) {
+      .sync-conflict-values {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
   </style>
 </head>
 <body>
@@ -1095,6 +1196,28 @@
           هذه الإعدادات خاصة بك وتُحفظ تلقائياً على جميع الجمعيات.
         </p>
 
+        <div class="share-panel" id="peerSharePanel">
+          <div>
+            <div class="sub">المشاركة مع جهاز آخر</div>
+            <div class="share-status" id="peerShareStatus" data-state="offline">غير متصل</div>
+          </div>
+          <p class="sub" style="margin: 0;">
+            أرسل الرابط عبر واتساب أو اعرض رمز QR. يجب أن يكون التطبيق مفتوحاً على الجهازين في نفس الوقت.
+          </p>
+          <button type="button" class="primary" id="startPeerShareBtn">مشاركة مع جهاز آخر</button>
+          <div id="peerShareActiveBox" hidden>
+            <div class="share-link-box" id="peerShareLinkText"></div>
+            <div class="share-actions" style="margin-top: 8px;">
+              <button type="button" id="copyPeerShareLinkBtn">نسخ الرابط</button>
+              <button type="button" class="primary" id="whatsappPeerShareBtn">إرسال عبر واتساب</button>
+            </div>
+            <div class="share-qr-wrap" style="margin-top: 10px;">
+              <canvas id="peerShareQrCanvas" width="220" height="220" aria-label="رمز QR لرابط المشاركة"></canvas>
+            </div>
+            <button type="button" class="danger" id="stopPeerShareBtn" style="width: 100%; margin-top: 10px;">قطع المشاركة</button>
+          </div>
+        </div>
+
         <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
           <span class="sub">إدارة البيانات المحلية</span>
           <button class="danger sm" id="openClearAllDataConfirmBtn" type="button">مسح جميع البيانات</button>
@@ -1173,6 +1296,33 @@
     </div>
   </div>
 
+  <!-- Modal: تعارض مزامنة الجهازين -->
+  <div class="modal-backdrop confirm-layer" id="syncConflictModal" role="dialog" aria-modal="true" aria-labelledby="syncConflictTitle">
+    <div class="modal-box" style="max-width: 440px;">
+      <div class="modal-header">
+        <h2 id="syncConflictTitle">تعارض في التعديل</h2>
+      </div>
+      <div class="sync-conflict-details">
+        <p id="syncConflictMessage" class="sync-conflict-location"></p>
+        <div class="sync-conflict-values">
+          <div class="sync-conflict-value">
+            <span class="label">تعديلك</span>
+            <div class="value" id="syncConflictLocal"></div>
+          </div>
+          <div class="sync-conflict-value">
+            <span class="label">تعديل الطرف الآخر</span>
+            <div class="value" id="syncConflictRemote"></div>
+          </div>
+        </div>
+        <p class="sync-conflict-ask">أي نسخة تُعتمد؟</p>
+      </div>
+      <div class="modal-actions-row">
+        <button type="button" class="primary" id="keepLocalConflictBtn" style="flex: 1;">الاحتفاظ بتعديلي</button>
+        <button type="button" id="acceptRemoteConflictBtn" style="flex: 1;">اعتماد تعديل الطرف الآخر</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal 9: دفع جزئي / استلام جزئي -->
   <div class="modal-backdrop confirm-layer" id="partialAmountModal" role="dialog" aria-modal="true" aria-labelledby="partialAmountTitle">
     <div class="modal-box" style="max-width: 440px;">
@@ -1195,6 +1345,7 @@
     </div>
   </div>
 
+  <script src="./qrcode.js"></script>
   <script>
     const STORAGE_KEY = "gam3ia_periods_ar_v20";
     const LEGACY_KEYS = ["gam3ia_periods_ar_v19", "gam3ia_periods_ar_v18", "gam3ia_periods_ar_v17"];
@@ -1223,6 +1374,13 @@
       const peopleMapByName = new Map();
       const savedPeople = [];
 
+      const rememberPerson = (rec) => {
+        peopleMapById.set(rec.id, rec);
+        const key = normalizeNameKey(rec.name);
+        if (key && !peopleMapByName.has(key)) peopleMapByName.set(key, rec);
+        savedPeople.push(rec);
+      };
+
       const rawPeople = Array.isArray(parsedState.savedPeople) ? parsedState.savedPeople : [];
       rawPeople.forEach(item => {
         if (typeof item === "string") {
@@ -1230,20 +1388,13 @@
           if (!clean) return;
           const key = normalizeNameKey(clean);
           if (peopleMapByName.has(key)) return;
-          const rec = createPersonRecord(clean);
-          peopleMapById.set(rec.id, rec);
-          peopleMapByName.set(key, rec);
-          savedPeople.push(rec);
+          rememberPerson(createPersonRecord(clean));
         } else if (item && typeof item === "object") {
           const clean = String(item.name || "").trim();
           if (!clean) return;
-          const key = normalizeNameKey(clean);
           const id = item.id || crypto.randomUUID();
-          if (peopleMapByName.has(key)) return;
-          const rec = createPersonRecord(clean, id);
-          peopleMapById.set(rec.id, rec);
-          peopleMapByName.set(key, rec);
-          savedPeople.push(rec);
+          if (peopleMapById.has(id)) return;
+          rememberPerson(createPersonRecord(clean, id));
         }
       });
 
@@ -1253,12 +1404,11 @@
         g.members.forEach(m => {
           const cleanName = String(m.name || "").trim();
           const key = normalizeNameKey(cleanName);
-          let person = (m.personId && peopleMapById.get(m.personId)) || (key && peopleMapByName.get(key));
+          let person = (m.personId && peopleMapById.get(m.personId)) || null;
+          if (!person && !m.personId && key) person = peopleMapByName.get(key) || null;
           if (!person && cleanName) {
             person = createPersonRecord(cleanName, m.personId || null);
-            peopleMapById.set(person.id, person);
-            peopleMapByName.set(key, person);
-            savedPeople.push(person);
+            rememberPerson(person);
           }
           if (person) {
             m.personId = person.id;
@@ -1380,6 +1530,10 @@
 
     function saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (!peerSync.applyingRemote) {
+        queuePeerLocalChanges();
+        flushPeerOutbox();
+      }
     }
 
     function openModal(id) {
@@ -3314,6 +3468,7 @@
 
     document.getElementById("openGeneralSettingsBtn").addEventListener("click", () => {
       syncGeneralSettingsUI();
+      updatePeerShareUI();
       openModal("generalSettingsModal");
     });
 
@@ -3336,7 +3491,7 @@
         closeAllSplitMenus();
         const openModals = [...document.querySelectorAll(".modal-backdrop.open")];
         const topModal = openModals[openModals.length - 1];
-        if (topModal) closeModal(topModal.id);
+        if (topModal && topModal.id !== "syncConflictModal") closeModal(topModal.id);
       }
     });
 
@@ -3521,8 +3676,912 @@
       );
     });
 
+    const PEER_SYNC_KEY = "gam3ia_peer_sync_v1";
+    const TRYSTERO_NOSTR_URL = "https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm";
+    const PEER_APP_ID = "gam3ia-pwa";
+
+    const peerSync = {
+      applyingRemote: false,
+      room: null,
+      action: null,
+      connectedPeerCount: 0,
+      connecting: false,
+      conflicts: [],
+      showingConflict: false
+    };
+
+    let peerState = loadPeerState();
+
+    function defaultPeerState() {
+      return {
+        roomId: "",
+        password: "",
+        versions: {},
+        outbox: {},
+        snapshot: {},
+        syncedOnce: false
+      };
+    }
+
+    function loadPeerState() {
+      try {
+        const raw = localStorage.getItem(PEER_SYNC_KEY);
+        if (!raw) return defaultPeerState();
+        const parsed = JSON.parse(raw);
+        return {
+          roomId: String(parsed.roomId || ""),
+          password: String(parsed.password || ""),
+          versions: parsed.versions && typeof parsed.versions === "object" ? parsed.versions : {},
+          outbox: parsed.outbox && typeof parsed.outbox === "object" ? parsed.outbox : {},
+          snapshot: parsed.snapshot && typeof parsed.snapshot === "object" ? parsed.snapshot : {},
+          syncedOnce: Boolean(parsed.syncedOnce)
+        };
+      } catch {
+        return defaultPeerState();
+      }
+    }
+
+    function persistPeerState() {
+      localStorage.setItem(PEER_SYNC_KEY, JSON.stringify(peerState));
+    }
+
+    function randomPeerSecret() {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function stableStringify(value) {
+      if (value === null || typeof value !== "object") return JSON.stringify(value);
+      if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+      const keys = Object.keys(value).sort();
+      return `{${keys.map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
+    }
+
+    function peerValuesEqual(a, b) {
+      return stableStringify(a ?? null) === stableStringify(b ?? null);
+    }
+
+    function extractSharedRecords(src = state) {
+      const records = {};
+      const recipientNoPay = Boolean(src.userSettings?.recipientNoPay);
+      records.settings = {
+        recipientNoPay,
+        deductRecipientShare: Boolean(!recipientNoPay && src.userSettings?.deductRecipientShare)
+      };
+
+      (src.savedPeople || []).forEach(person => {
+        if (!person || !person.id) return;
+        records[`person:${person.id}`] = {
+          id: person.id,
+          name: String(person.name || "")
+        };
+      });
+
+      (src.gam3iat || []).forEach(g => {
+        if (!g || !g.id) return;
+        records[`gam3ia:${g.id}`] = {
+          id: g.id,
+          title: String(g.title || ""),
+          amountPerPeriod: Number(g.amountPerPeriod) || 0,
+          totalPlaces: Math.max(1, Number(g.totalPlaces || 1)),
+          periodUnit: g.periodUnit || "month",
+          startDate: String(g.startDate || "")
+        };
+
+        (g.members || []).forEach(member => {
+          if (!member || !member.id) return;
+          records[`member:${g.id}:${member.id}`] = {
+            id: member.id,
+            personId: member.personId || null,
+            name: String(member.name || ""),
+            payoutRound: Number(member.payoutRound) || 1,
+            payAmount: Number(member.payAmount) || 0
+          };
+        });
+
+        const payments = g.payments && typeof g.payments === "object" ? g.payments : {};
+        Object.keys(payments).forEach(period => {
+          const bucket = payments[period];
+          if (!bucket || typeof bucket !== "object") return;
+          Object.keys(bucket).forEach(memberId => {
+            const rec = bucket[memberId];
+            if (!rec || typeof rec !== "object") return;
+            records[`pay:${g.id}:${period}:${memberId}`] = cloneJson(rec);
+          });
+        });
+
+        const receipts = g.receipts && typeof g.receipts === "object" ? g.receipts : {};
+        Object.keys(receipts).forEach(period => {
+          const recPeriod = receipts[period];
+          if (!recPeriod || typeof recPeriod !== "object") return;
+          const byMember = recPeriod.byMember && typeof recPeriod.byMember === "object" ? recPeriod.byMember : {};
+          Object.keys(byMember).forEach(memberId => {
+            const rec = byMember[memberId];
+            if (!rec || typeof rec !== "object") return;
+            records[`recv:${g.id}:${period}:${memberId}`] = cloneJson(rec);
+          });
+          if (recPeriod.memberId && !byMember[String(recPeriod.memberId)]) {
+            records[`recv:${g.id}:${period}:${recPeriod.memberId}`] = {
+              receivedAt: recPeriod.receivedAt || ""
+            };
+          }
+        });
+      });
+
+      return records;
+    }
+
+    function localRecordValue(id, records = extractSharedRecords()) {
+      return Object.prototype.hasOwnProperty.call(records, id) ? records[id] : null;
+    }
+
+    function recordApplyOrder(id) {
+      if (id === "settings") return 0;
+      if (id.startsWith("person:")) return 1;
+      if (id.startsWith("gam3ia:")) return 2;
+      if (id.startsWith("member:")) return 3;
+      if (id.startsWith("pay:") || id.startsWith("recv:")) return 4;
+      return 5;
+    }
+
+    function applySharedRecord(id, value) {
+      if (id === "settings") {
+        if (!value || typeof value !== "object") return;
+        const recipientNoPay = Boolean(value.recipientNoPay);
+        state.userSettings.recipientNoPay = recipientNoPay;
+        state.userSettings.deductRecipientShare = Boolean(!recipientNoPay && value.deductRecipientShare);
+        return;
+      }
+
+      if (id.startsWith("person:")) {
+        const personId = id.slice(7);
+        if (value == null) {
+          state.savedPeople = state.savedPeople.filter(person => person.id !== personId);
+          return;
+        }
+        const existing = state.savedPeople.find(person => person.id === personId);
+        if (existing) {
+          existing.name = String(value.name || existing.name);
+          renamePersonEverywhere(existing, existing.name);
+        } else {
+          state.savedPeople.push({
+            id: personId,
+            name: String(value.name || "").trim() || "شخص"
+          });
+        }
+        return;
+      }
+
+      if (id.startsWith("gam3ia:")) {
+        const gam3iaId = id.slice(7);
+        if (value == null) {
+          state.gam3iat = state.gam3iat.filter(item => item.id !== gam3iaId);
+          if (state.activeGam3iaId === gam3iaId) {
+            state.activeGam3iaId = state.gam3iat[0]?.id || null;
+          }
+          return;
+        }
+        let g = state.gam3iat.find(item => item.id === gam3iaId);
+        if (!g) {
+          g = {
+            id: gam3iaId,
+            title: String(value.title || "جمعية"),
+            amountPerPeriod: Number(value.amountPerPeriod) || 1000,
+            totalPlaces: Math.max(1, Number(value.totalPlaces) || 1),
+            periodUnit: value.periodUnit || "month",
+            startDate: String(value.startDate || new Date().toISOString().slice(0, 10)),
+            activePeriod: 1,
+            members: [],
+            payments: {},
+            receipts: {}
+          };
+          state.gam3iat.push(g);
+          if (!state.activeGam3iaId) state.activeGam3iaId = gam3iaId;
+        } else {
+          g.title = String(value.title || g.title || "جمعية");
+          g.amountPerPeriod = Number(value.amountPerPeriod) || g.amountPerPeriod;
+          g.totalPlaces = Math.max(1, Number(value.totalPlaces) || g.totalPlaces || 1);
+          g.periodUnit = value.periodUnit || g.periodUnit || "month";
+          g.startDate = String(value.startDate || g.startDate || "");
+        }
+        return;
+      }
+
+      if (id.startsWith("member:")) {
+        const parts = id.split(":");
+        const gam3iaId = parts[1];
+        const memberId = parts[2];
+        const g = state.gam3iat.find(item => item.id === gam3iaId);
+        if (!g) return;
+        if (!Array.isArray(g.members)) g.members = [];
+        if (value == null) {
+          g.members = g.members.filter(member => member.id !== memberId);
+          return;
+        }
+        const existing = g.members.find(member => member.id === memberId);
+        const nextMember = {
+          id: memberId,
+          personId: value.personId || null,
+          name: String(value.name || ""),
+          payoutRound: Number(value.payoutRound) || 1,
+          payAmount: Number(value.payAmount) || 0
+        };
+        if (existing) Object.assign(existing, nextMember);
+        else g.members.push(nextMember);
+        return;
+      }
+
+      if (id.startsWith("pay:") || id.startsWith("recv:")) {
+        const parts = id.split(":");
+        const kind = parts[0];
+        const gam3iaId = parts[1];
+        const period = parts[2];
+        const memberId = parts[3];
+        const g = state.gam3iat.find(item => item.id === gam3iaId);
+        if (!g || !period || !memberId) return;
+        if (kind === "pay") {
+          if (!g.payments) g.payments = {};
+          if (!g.payments[period]) g.payments[period] = {};
+          if (value == null) delete g.payments[period][memberId];
+          else g.payments[period][memberId] = cloneJson(value);
+        } else {
+          if (!g.receipts) g.receipts = {};
+          if (!g.receipts[period]) g.receipts[period] = { byMember: {} };
+          if (!g.receipts[period].byMember) g.receipts[period].byMember = {};
+          if (value == null) delete g.receipts[period].byMember[memberId];
+          else g.receipts[period].byMember[memberId] = cloneJson(value);
+        }
+      }
+    }
+
+    function queuePeerLocalChanges() {
+      if (!peerState.roomId) return;
+      const current = extractSharedRecords();
+      const ids = new Set([...Object.keys(peerState.snapshot), ...Object.keys(current)]);
+      let changed = false;
+
+      ids.forEach(id => {
+        const nextVal = Object.prototype.hasOwnProperty.call(current, id) ? current[id] : null;
+        const known = Object.prototype.hasOwnProperty.call(peerState.snapshot, id)
+          || Object.prototype.hasOwnProperty.call(peerState.versions, id);
+        const prevVal = Object.prototype.hasOwnProperty.call(peerState.snapshot, id)
+          ? peerState.snapshot[id]
+          : null;
+        if (!known && nextVal == null) return;
+        if (known && peerValuesEqual(prevVal, nextVal)) return;
+        if (!known && peerValuesEqual(null, nextVal) && id !== "settings") return;
+
+        const baseVersion = peerState.outbox[id]
+          ? Number(peerState.outbox[id].baseVersion) || 0
+          : Number(peerState.versions[id]) || 0;
+        const nextVersion = (Number(peerState.versions[id]) || 0) + 1;
+        peerState.versions[id] = nextVersion;
+        peerState.outbox[id] = {
+          value: nextVal,
+          baseVersion,
+          version: nextVersion
+        };
+        peerState.snapshot[id] = nextVal;
+        changed = true;
+      });
+
+      if (changed) persistPeerState();
+    }
+
+    function conflictRecordName(value) {
+      if (!value || typeof value !== "object") return "";
+      return String(value.name || value.title || "").trim();
+    }
+
+    function findConflictGam3ia(gam3iaId) {
+      return (state.gam3iat || []).find(item => item.id === gam3iaId) || null;
+    }
+
+    function findConflictMember(g, memberId) {
+      if (!g || !Array.isArray(g.members) || !memberId) return null;
+      return g.members.find(member => member.id === memberId) || null;
+    }
+
+    function conflictGam3iaTitle(gam3iaId, localValue, remoteValue) {
+      const g = findConflictGam3ia(gam3iaId);
+      if (g && String(g.title || "").trim()) return String(g.title).trim();
+      const fromRecord = conflictRecordName(localValue) || conflictRecordName(remoteValue);
+      return fromRecord || "جمعية";
+    }
+
+    function conflictMemberName(g, memberId, localValue, remoteValue) {
+      const member = findConflictMember(g, memberId);
+      if (member && String(member.name || "").trim()) return String(member.name).trim();
+      const fromRecord = conflictRecordName(localValue) || conflictRecordName(remoteValue);
+      if (fromRecord) return fromRecord;
+      if (memberId) {
+        const person = (state.savedPeople || []).find(item => item.id === memberId);
+        if (person && String(person.name || "").trim()) return String(person.name).trim();
+      }
+      return "عضو";
+    }
+
+    function conflictPersonName(personId, localValue, remoteValue) {
+      const person = (state.savedPeople || []).find(item => item.id === personId);
+      if (person && String(person.name || "").trim()) return String(person.name).trim();
+      const fromRecord = conflictRecordName(localValue) || conflictRecordName(remoteValue);
+      return fromRecord || "شخص";
+    }
+
+    function formatConflictStartDate(startDate) {
+      const text = getPeriodDateText(String(startDate || ""), 1, "month");
+      return text === "—" ? "بدون تاريخ" : text;
+    }
+
+    function formatConflictFlag(enabled) {
+      return enabled ? "مفعّل" : "غير مفعّل";
+    }
+
+    function describeConflictLocation(id, localValue, remoteValue) {
+      if (id === "settings") return "إعدادات الحساب المشتركة";
+
+      if (id.startsWith("person:")) {
+        return conflictPersonName(id.slice(7), localValue, remoteValue);
+      }
+
+      if (id.startsWith("gam3ia:")) {
+        return conflictGam3iaTitle(id.slice(7), localValue, remoteValue);
+      }
+
+      if (id.startsWith("member:")) {
+        const parts = id.split(":");
+        const g = findConflictGam3ia(parts[1]);
+        const memberName = conflictMemberName(g, parts[2], localValue, remoteValue);
+        return `${memberName} — ${conflictGam3iaTitle(parts[1], null, null)}`;
+      }
+
+      if (id.startsWith("pay:") || id.startsWith("recv:")) {
+        const parts = id.split(":");
+        const g = findConflictGam3ia(parts[1]);
+        const memberName = conflictMemberName(g, parts[3], localValue, remoteValue);
+        const kindLabel = parts[0] === "recv" ? "استلام" : "دفع";
+        const period = parts[2] || "؟";
+        return `${kindLabel}: ${memberName} — ${conflictGam3iaTitle(parts[1], null, null)} — دور ${period}`;
+      }
+
+      return "سجل مشترك";
+    }
+
+    function formatConflictPaymentValue(id, value) {
+      const parts = id.split(":");
+      const isReceive = parts[0] === "recv";
+      if (value == null) return isReceive ? "غير مستلم" : "غير مدفوع";
+
+      const g = findConflictGam3ia(parts[1]);
+      const member = findConflictMember(g, parts[3]);
+      let requiredAmount = 0;
+      if (g && member) {
+        requiredAmount = isReceive ? getMemberReceiveAmount(g, member) : getMemberPayAmount(g, member);
+      } else if (typeof value.amount === "number" && Number.isFinite(value.amount)) {
+        requiredAmount = value.amount;
+      } else if (Array.isArray(value.installments)) {
+        requiredAmount = value.installments.reduce((sum, item) => sum + Math.max(0, moneyValue(item?.amount)), 0);
+      }
+
+      const amount = getRecordAmount(value, requiredAmount, isReceive ? "receivedAt" : "paidAt");
+      if (!isPositiveMoney(amount)) return isReceive ? "غير مستلم" : "غير مدفوع";
+      return formatMoney(amount);
+    }
+
+    function formatConflictValue(id, value) {
+      if (id === "settings") {
+        if (value == null || typeof value !== "object") return "غير مسجل";
+        const recipientNoPay = Boolean(value.recipientNoPay);
+        const deductRecipientShare = Boolean(!recipientNoPay && value.deductRecipientShare);
+        return `المستلم لا يدفع: ${formatConflictFlag(recipientNoPay)} • خصم حصة المستلم: ${formatConflictFlag(deductRecipientShare)}`;
+      }
+
+      if (value == null) {
+        if (id.startsWith("pay:")) return "غير مدفوع";
+        if (id.startsWith("recv:")) return "غير مستلم";
+        return "محذوف";
+      }
+
+      if (id.startsWith("person:")) {
+        return String(value.name || "").trim() || "بدون اسم";
+      }
+
+      if (id.startsWith("gam3ia:")) {
+        const title = String(value.title || "").trim() || "جمعية";
+        const rounds = Math.max(1, Number(value.totalPlaces) || 1);
+        return `${title} • قسط الدور: ${formatMoney(value.amountPerPeriod)} • الأدوار: ${rounds} • البداية: ${formatConflictStartDate(value.startDate)}`;
+      }
+
+      if (id.startsWith("member:")) {
+        const name = String(value.name || "").trim() || "عضو";
+        const payoutRound = Number(value.payoutRound) || 1;
+        return `${name} • دور القبض: ${payoutRound} • القسط: ${formatMoney(value.payAmount)}`;
+      }
+
+      if (id.startsWith("pay:") || id.startsWith("recv:")) {
+        return formatConflictPaymentValue(id, value);
+      }
+
+      return "سجل مشترك";
+    }
+
+    function currentPeerShareUrl() {
+      if (!peerState.roomId || !peerState.password) return "";
+      const url = new URL(window.location.href);
+      url.hash = `sync=${peerState.roomId}.${peerState.password}`;
+      return url.toString();
+    }
+
+    function drawPeerShareQr(link) {
+      const canvas = document.getElementById("peerShareQrCanvas");
+      if (!canvas || !link || typeof qrcode !== "function") return;
+      const qr = qrcode(0, "M");
+      qr.addData(link);
+      qr.make();
+      const modules = qr.getModuleCount();
+      const margin = 4;
+      const size = 220;
+      const cell = Math.max(2, Math.floor(size / (modules + margin * 2)));
+      const dim = cell * (modules + margin * 2);
+      canvas.width = dim;
+      canvas.height = dim;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, dim, dim);
+      ctx.fillStyle = "#111111";
+      for (let row = 0; row < modules; row++) {
+        for (let col = 0; col < modules; col++) {
+          if (!qr.isDark(row, col)) continue;
+          ctx.fillRect((col + margin) * cell, (row + margin) * cell, cell, cell);
+        }
+      }
+    }
+
+    function updatePeerShareUI() {
+      const statusEl = document.getElementById("peerShareStatus");
+      const startBtn = document.getElementById("startPeerShareBtn");
+      const activeBox = document.getElementById("peerShareActiveBox");
+      const linkText = document.getElementById("peerShareLinkText");
+      if (!statusEl || !startBtn || !activeBox || !linkText) return;
+
+      const sharing = Boolean(peerState.roomId && peerState.password);
+      let status = "غير متصل";
+      let stateName = "offline";
+      if (sharing && navigator.onLine && peerSync.connectedPeerCount > 0) {
+        status = "متصل";
+        stateName = "connected";
+      } else if (sharing && navigator.onLine) {
+        status = "في انتظار الجهاز الآخر";
+        stateName = "waiting";
+      }
+      statusEl.textContent = status;
+      statusEl.dataset.state = stateName;
+      startBtn.hidden = sharing;
+      activeBox.hidden = !sharing;
+      if (!sharing) return;
+      const link = currentPeerShareUrl();
+      linkText.textContent = link;
+      drawPeerShareQr(link);
+    }
+
+    function parsePeerHash(hash = window.location.hash) {
+      const raw = String(hash || "").replace(/^#/, "");
+      if (!raw.startsWith("sync=")) return null;
+      const payload = raw.slice(5);
+      const dot = payload.indexOf(".");
+      if (dot <= 0 || dot === payload.length - 1) return null;
+      const roomId = payload.slice(0, dot).trim();
+      const password = payload.slice(dot + 1).trim();
+      if (!roomId || !password) return null;
+      return { roomId, password };
+    }
+
+    function stripPeerHash() {
+      if (!parsePeerHash()) return;
+      const url = `${window.location.pathname}${window.location.search}`;
+      history.replaceState(null, "", url);
+    }
+
+    async function copyPeerShareLink() {
+      const link = currentPeerShareUrl();
+      if (!link) return;
+      try {
+        await navigator.clipboard.writeText(link);
+        showNoticeModal("تم النسخ", "تم نسخ رابط المشاركة.");
+      } catch {
+        window.prompt("انسخ الرابط:", link);
+      }
+    }
+
+    async function sharePeerLinkOnWhatsApp() {
+      const link = currentPeerShareUrl();
+      if (!link) return;
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: "مشاركة منظم الجمعيات",
+            text: "افتح هذا الرابط لمزامنة الجمعيات بين الجهازين",
+            url: link
+          });
+          return;
+        } catch (error) {
+          if (error && error.name === "AbortError") return;
+        }
+      }
+      await copyPeerShareLink();
+    }
+
+    function collectPeerRecordsForSend() {
+      const current = extractSharedRecords();
+      const ids = new Set([
+        ...Object.keys(current),
+        ...Object.keys(peerState.versions),
+        ...Object.keys(peerState.outbox)
+      ]);
+      const records = [];
+      ids.forEach(id => {
+        const pending = peerState.outbox[id];
+        const version = Number(peerState.versions[id]) || 0;
+        const value = pending
+          ? pending.value
+          : (Object.prototype.hasOwnProperty.call(current, id) ? current[id] : null);
+        if (!pending && version === 0 && value == null && id !== "settings") return;
+        if (!pending && value == null && id !== "settings") return;
+        records.push({
+          id,
+          value,
+          version: pending ? Number(pending.version) || version : version,
+          baseVersion: pending
+            ? Number(pending.baseVersion) || 0
+            : Math.max(0, version - 1)
+        });
+      });
+      return records;
+    }
+
+    async function sendPeerPayload(payload) {
+      if (!peerSync.action || peerSync.connectedPeerCount <= 0) return;
+      try {
+        await peerSync.action.send(payload);
+      } catch {
+        updatePeerShareUI();
+      }
+    }
+
+    function flushPeerOutbox() {
+      if (!peerState.roomId || peerSync.connectedPeerCount <= 0) return;
+      const records = Object.keys(peerState.outbox).map(id => ({
+        id,
+        value: peerState.outbox[id].value,
+        baseVersion: Number(peerState.outbox[id].baseVersion) || 0,
+        version: Number(peerState.outbox[id].version) || 0
+      }));
+      if (records.length === 0) return;
+      sendPeerPayload({ records });
+    }
+
+    function sendPeerHandshake() {
+      sendPeerPayload({
+        hello: true,
+        versions: peerState.versions,
+        records: collectPeerRecordsForSend()
+      });
+    }
+
+    function markPeerRecordSynced(id, version, value) {
+      peerState.versions[id] = Math.max(Number(peerState.versions[id]) || 0, Number(version) || 0);
+      peerState.snapshot[id] = value;
+      if (peerState.outbox[id] && (Number(peerState.outbox[id].version) || 0) <= (Number(version) || 0)) {
+        delete peerState.outbox[id];
+      }
+    }
+
+    function showNextPeerConflict() {
+      if (peerSync.showingConflict || peerSync.conflicts.length === 0) return;
+      const conflict = peerSync.conflicts[0];
+      peerSync.showingConflict = true;
+      const localValue = localRecordValue(conflict.id);
+      const remoteValue = conflict.value ?? null;
+      document.getElementById("syncConflictMessage").textContent =
+        describeConflictLocation(conflict.id, localValue, remoteValue);
+      document.getElementById("syncConflictLocal").textContent =
+        formatConflictValue(conflict.id, localValue);
+      document.getElementById("syncConflictRemote").textContent =
+        formatConflictValue(conflict.id, remoteValue);
+      openModal("syncConflictModal");
+    }
+
+    function resolvePeerConflict(keepLocal) {
+      const conflict = peerSync.conflicts.shift();
+      closeModal("syncConflictModal");
+      peerSync.showingConflict = false;
+      if (!conflict) {
+        showNextPeerConflict();
+        return;
+      }
+
+      if (keepLocal) {
+        const current = localRecordValue(conflict.id);
+        const nextVersion = Math.max(
+          Number(peerState.versions[conflict.id]) || 0,
+          Number(conflict.version) || 0
+        ) + 1;
+        peerState.versions[conflict.id] = nextVersion;
+        peerState.outbox[conflict.id] = {
+          value: current,
+          baseVersion: Number(conflict.version) || 0,
+          version: nextVersion
+        };
+        peerState.snapshot[conflict.id] = current;
+        persistPeerState();
+        flushPeerOutbox();
+      } else {
+        peerSync.applyingRemote = true;
+        applySharedRecord(conflict.id, conflict.value);
+        markPeerRecordSynced(conflict.id, conflict.version, conflict.value);
+        saveState();
+        persistPeerState();
+        render();
+        peerSync.applyingRemote = false;
+        sendPeerPayload({ acks: [{ id: conflict.id, version: Number(conflict.version) || 0 }] });
+      }
+
+      showNextPeerConflict();
+    }
+
+    function handleIncomingPeerRecord(record, acks) {
+      if (!record || !record.id) return;
+      const id = String(record.id);
+      const incomingValue = record.value ?? null;
+      const incomingVersion = Number(record.version) || 0;
+      const incomingBase = Number(record.baseVersion) || 0;
+      const localVersion = Number(peerState.versions[id]) || 0;
+      const localValue = localRecordValue(id);
+      const pendingLocal = Boolean(peerState.outbox[id]);
+
+      if (peerValuesEqual(localValue, incomingValue)) {
+        markPeerRecordSynced(id, Math.max(localVersion, incomingVersion), incomingValue);
+        acks.push({ id, version: Number(peerState.versions[id]) || 0 });
+        return { applied: false };
+      }
+
+      const emptyReceiver = !peerState.syncedOnce && localVersion === 0 && !pendingLocal;
+      const canFastForward = !pendingLocal && incomingVersion > localVersion && incomingBase <= localVersion;
+      if (emptyReceiver || incomingBase === localVersion || canFastForward) {
+        applySharedRecord(id, incomingValue);
+        markPeerRecordSynced(id, incomingVersion, incomingValue);
+        acks.push({ id, version: incomingVersion });
+        return { applied: true };
+      }
+
+      if (incomingVersion < localVersion) {
+        acks.push({ id, version: localVersion });
+        return { applied: false };
+      }
+
+      if (!peerSync.conflicts.some(item => item.id === id)) {
+        peerSync.conflicts.push({
+          id,
+          value: incomingValue,
+          version: incomingVersion,
+          baseVersion: incomingBase
+        });
+      }
+      return { applied: false, conflict: true };
+    }
+
+    function handlePeerAcks(acks) {
+      if (!Array.isArray(acks) || acks.length === 0) return;
+      let changed = false;
+      acks.forEach(ack => {
+        if (!ack || !ack.id) return;
+        const pending = peerState.outbox[ack.id];
+        if (!pending) return;
+        if ((Number(ack.version) || 0) >= (Number(pending.version) || 0)) {
+          delete peerState.outbox[ack.id];
+          changed = true;
+        }
+      });
+      if (changed) persistPeerState();
+    }
+
+    function handlePeerMessage(data) {
+      if (!data || typeof data !== "object") return;
+      handlePeerAcks(data.acks);
+
+      const records = Array.isArray(data.records) ? [...data.records] : [];
+      records.sort((a, b) => recordApplyOrder(a?.id || "") - recordApplyOrder(b?.id || ""));
+      const acks = [];
+      let appliedAny = false;
+
+      if (records.length > 0) {
+        peerSync.applyingRemote = true;
+        records.forEach(record => {
+          const result = handleIncomingPeerRecord(record, acks);
+          if (result && result.applied) appliedAny = true;
+        });
+        if (appliedAny) {
+          state.savedPeople = ensurePeopleAndMemberIds(state);
+          const repaired = extractSharedRecords();
+          Object.keys(repaired).forEach(id => {
+            if (peerState.snapshot[id] == null) peerState.snapshot[id] = repaired[id];
+          });
+          saveState();
+          render();
+        }
+        peerSync.applyingRemote = false;
+        persistPeerState();
+      }
+
+      if (data.hello) {
+        peerState.syncedOnce = true;
+        persistPeerState();
+        sendPeerPayload({
+          records: collectPeerRecordsForSend(),
+          acks
+        });
+      } else if (acks.length > 0) {
+        sendPeerPayload({ acks });
+      }
+
+      if (records.length > 0) {
+        peerState.syncedOnce = true;
+        persistPeerState();
+      }
+
+      showNextPeerConflict();
+      updatePeerShareUI();
+    }
+
+    async function leavePeerRoom() {
+      const room = peerSync.room;
+      peerSync.room = null;
+      peerSync.action = null;
+      peerSync.connectedPeerCount = 0;
+      peerSync.connecting = false;
+      if (room) {
+        try {
+          await room.leave();
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    async function connectPeerRoom() {
+      if (!peerState.roomId || !peerState.password) return;
+      if (peerSync.room || peerSync.connecting) return;
+      if (!navigator.onLine) {
+        updatePeerShareUI();
+        return;
+      }
+
+      peerSync.connecting = true;
+      updatePeerShareUI();
+      try {
+        const { joinRoom } = await import(TRYSTERO_NOSTR_URL);
+        if (!peerState.roomId) return;
+        const room = joinRoom({
+          appId: PEER_APP_ID,
+          password: peerState.password,
+          identity: "none"
+        }, peerState.roomId);
+        const action = room.makeAction("records");
+        action.onMessage(data => handlePeerMessage(data));
+        room.onPeerJoin(() => {
+          peerSync.connectedPeerCount = Object.keys(room.getPeers() || {}).length;
+          updatePeerShareUI();
+          sendPeerHandshake();
+        });
+        room.onPeerLeave(() => {
+          peerSync.connectedPeerCount = Object.keys(room.getPeers() || {}).length;
+          updatePeerShareUI();
+        });
+        room.onError(() => {
+          updatePeerShareUI();
+        });
+        peerSync.room = room;
+        peerSync.action = action;
+        await room.ready;
+        peerSync.connectedPeerCount = Object.keys(room.getPeers() || {}).length;
+        if (peerSync.connectedPeerCount > 0) sendPeerHandshake();
+      } catch {
+        await leavePeerRoom();
+      } finally {
+        peerSync.connecting = false;
+        updatePeerShareUI();
+      }
+    }
+
+    async function startPeerShare() {
+      if (!peerState.roomId || !peerState.password) {
+        peerState.roomId = randomPeerSecret();
+        peerState.password = randomPeerSecret();
+        peerState.snapshot = {};
+        peerState.versions = {};
+        peerState.outbox = {};
+        peerState.syncedOnce = false;
+        persistPeerState();
+      }
+      queuePeerLocalChanges();
+      updatePeerShareUI();
+      await connectPeerRoom();
+    }
+
+    async function joinPeerShare(roomId, password) {
+      const switching = peerState.roomId && (peerState.roomId !== roomId || peerState.password !== password);
+      if (switching) await leavePeerRoom();
+      if (switching || !peerState.roomId) {
+        const localHasData = (state.gam3iat || []).length > 0 || (state.savedPeople || []).length > 0;
+        peerState = defaultPeerState();
+        peerState.roomId = roomId;
+        peerState.password = password;
+        persistPeerState();
+        if (localHasData) queuePeerLocalChanges();
+      }
+      updatePeerShareUI();
+      await connectPeerRoom();
+    }
+
+    async function stopPeerShare() {
+      await leavePeerRoom();
+      peerState = defaultPeerState();
+      persistPeerState();
+      peerSync.conflicts = [];
+      peerSync.showingConflict = false;
+      closeModal("syncConflictModal");
+      updatePeerShareUI();
+    }
+
+    async function initPeerSync() {
+      const hashed = parsePeerHash();
+      if (hashed) {
+        stripPeerHash();
+        await joinPeerShare(hashed.roomId, hashed.password);
+      } else if (peerState.roomId && peerState.password) {
+        queuePeerLocalChanges();
+        await connectPeerRoom();
+      }
+      updatePeerShareUI();
+    }
+
+    document.getElementById("startPeerShareBtn").addEventListener("click", () => {
+      startPeerShare();
+    });
+    document.getElementById("copyPeerShareLinkBtn").addEventListener("click", () => {
+      copyPeerShareLink();
+    });
+    document.getElementById("whatsappPeerShareBtn").addEventListener("click", () => {
+      sharePeerLinkOnWhatsApp();
+    });
+    document.getElementById("stopPeerShareBtn").addEventListener("click", () => {
+      showConfirmModal(
+        "قطع المشاركة",
+        "سيتم نسيان رابط المشاركة على هذا الجهاز. البيانات المحلية لن تُمسح.",
+        () => {
+          stopPeerShare();
+        }
+      );
+    });
+    document.getElementById("keepLocalConflictBtn").addEventListener("click", () => {
+      resolvePeerConflict(true);
+    });
+    document.getElementById("acceptRemoteConflictBtn").addEventListener("click", () => {
+      resolvePeerConflict(false);
+    });
+
+    window.addEventListener("online", () => {
+      if (peerState.roomId) connectPeerRoom();
+      updatePeerShareUI();
+    });
+    window.addEventListener("offline", () => {
+      updatePeerShareUI();
+    });
+
     initTheme();
     render();
+    initPeerSync();
 
     function showUpdateBanner(registration) {
       if (document.getElementById("pwaUpdateBar")) return;

@@ -1,8 +1,9 @@
-const CACHE = "gam3ia-shell-v4";
+const CACHE = "gam3ia-shell-v6";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
+  "./qrcode.js",
   "./icons/icon-192.png",
   "./icons/crowdfunding.png"
 ];
