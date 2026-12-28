@@ -121,7 +121,52 @@
     .header-btns {
       display: flex;
       gap: 6px;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    button.sm.header-sync-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    button.sm.header-sync-btn[data-state="connected"] {
+      color: var(--ok-text);
+      border-color: var(--ok-text);
+    }
+
+    button.sm.header-sync-btn[data-state="connecting"] {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    button.sm.header-sync-btn[data-state="failed"] {
+      color: var(--danger);
+      border-color: var(--danger-border);
+    }
+
+    .sync-spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid currentColor;
+      border-inline-end-color: transparent;
+      border-radius: 50%;
+      display: inline-block;
+      animation: syncSpin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    .sync-spinner[hidden] {
+      display: none;
+    }
+
+    @keyframes syncSpin {
+      to { transform: rotate(360deg); }
     }
 
     .container {
@@ -819,14 +864,14 @@
     }
 
     .share-panel {
-      margin-top: 16px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
       display: grid;
       gap: 10px;
     }
 
     .share-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       font-size: 0.86rem;
       font-weight: 700;
     }
@@ -835,8 +880,12 @@
       color: var(--ok-text);
     }
 
-    .share-status[data-state="waiting"] {
-      color: var(--warn-text);
+    .share-status[data-state="connecting"] {
+      color: var(--accent);
+    }
+
+    .share-status[data-state="failed"] {
+      color: var(--danger);
     }
 
     .share-link-box {
@@ -931,6 +980,10 @@
     </div>
     <div class="header-btns">
       <button type="button" class="sm" id="openGeneralSettingsBtn">⚙️ إعدادات</button>
+      <button type="button" class="sm header-sync-btn" id="headerPeerSyncBtn" data-state="offline" aria-label="المزامنة: غير متصل" title="غير متصل">
+        <span class="sync-spinner" hidden aria-hidden="true"></span>
+        <span class="share-status-text">غير متصل</span>
+      </button>
       <button type="button" class="sm" id="themeToggleBtn">🌙 ليلي</button>
     </div>
   </header>
@@ -1196,28 +1249,6 @@
           هذه الإعدادات خاصة بك وتُحفظ تلقائياً على جميع الجمعيات.
         </p>
 
-        <div class="share-panel" id="peerSharePanel">
-          <div>
-            <div class="sub">المشاركة مع جهاز آخر</div>
-            <div class="share-status" id="peerShareStatus" data-state="offline">غير متصل</div>
-          </div>
-          <p class="sub" style="margin: 0;">
-            أرسل الرابط عبر واتساب أو اعرض رمز QR. يجب أن يكون التطبيق مفتوحاً على الجهازين في نفس الوقت.
-          </p>
-          <button type="button" class="primary" id="startPeerShareBtn">مشاركة مع جهاز آخر</button>
-          <div id="peerShareActiveBox" hidden>
-            <div class="share-link-box" id="peerShareLinkText"></div>
-            <div class="share-actions" style="margin-top: 8px;">
-              <button type="button" id="copyPeerShareLinkBtn">نسخ الرابط</button>
-              <button type="button" class="primary" id="whatsappPeerShareBtn">إرسال عبر واتساب</button>
-            </div>
-            <div class="share-qr-wrap" style="margin-top: 10px;">
-              <canvas id="peerShareQrCanvas" width="220" height="220" aria-label="رمز QR لرابط المشاركة"></canvas>
-            </div>
-            <button type="button" class="danger" id="stopPeerShareBtn" style="width: 100%; margin-top: 10px;">قطع المشاركة</button>
-          </div>
-        </div>
-
         <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
           <span class="sub">إدارة البيانات المحلية</span>
           <button class="danger sm" id="openClearAllDataConfirmBtn" type="button">مسح جميع البيانات</button>
@@ -1226,6 +1257,40 @@
         <div style="margin-top: 14px;">
           <button type="button" class="primary" data-close-modal="generalSettingsModal" style="width: 100%;">تم</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: المشاركة مع جهاز آخر -->
+  <div class="modal-backdrop" id="peerShareModal" role="dialog" aria-modal="true" aria-labelledby="peerShareTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="peerShareTitle">المشاركة مع جهاز آخر</h2>
+        <button type="button" class="close-btn" data-close-modal="peerShareModal" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="share-panel" id="peerSharePanel">
+        <div class="share-status" id="peerShareStatus" data-state="offline">
+          <span class="sync-spinner" hidden aria-hidden="true"></span>
+          <span class="share-status-text">غير متصل</span>
+        </div>
+        <p class="sub" style="margin: 0;">
+          أرسل الرابط عبر واتساب أو اعرض رمز QR. يجب أن يكون التطبيق مفتوحاً على الجهازين في نفس الوقت.
+        </p>
+        <button type="button" class="primary" id="startPeerShareBtn">مشاركة مع جهاز آخر</button>
+        <div id="peerShareActiveBox" hidden>
+          <div class="share-link-box" id="peerShareLinkText"></div>
+          <div class="share-actions" style="margin-top: 8px;">
+            <button type="button" id="copyPeerShareLinkBtn">نسخ الرابط</button>
+            <button type="button" class="primary" id="whatsappPeerShareBtn">إرسال عبر واتساب</button>
+          </div>
+          <div class="share-qr-wrap" style="margin-top: 10px;">
+            <canvas id="peerShareQrCanvas" width="220" height="220" aria-label="رمز QR لرابط المشاركة"></canvas>
+          </div>
+          <button type="button" class="danger" id="stopPeerShareBtn" style="width: 100%; margin-top: 10px;">قطع المشاركة</button>
+        </div>
+      </div>
+      <div style="margin-top: 14px;">
+        <button type="button" class="primary" data-close-modal="peerShareModal" style="width: 100%;">تم</button>
       </div>
     </div>
   </div>
@@ -3466,10 +3531,24 @@
 
     document.getElementById("memberShareAmountInput").addEventListener("input", updateAddMemberQuotaUI);
 
-    document.getElementById("openGeneralSettingsBtn").addEventListener("click", () => {
+    function openGeneralSettings() {
       syncGeneralSettingsUI();
-      updatePeerShareUI();
       openModal("generalSettingsModal");
+    }
+
+    function openPeerShareModal() {
+      updatePeerShareUI();
+      openModal("peerShareModal");
+      if (peerSync.failed && peerState.roomId && peerState.password) {
+        connectPeerRoom();
+      }
+    }
+
+    document.getElementById("openGeneralSettingsBtn").addEventListener("click", () => {
+      openGeneralSettings();
+    });
+    document.getElementById("headerPeerSyncBtn").addEventListener("click", () => {
+      openPeerShareModal();
     });
 
     document.querySelectorAll("[data-close-modal]").forEach(btn => {
@@ -3686,6 +3765,8 @@
       action: null,
       connectedPeerCount: 0,
       connecting: false,
+      failed: false,
+      roomReady: false,
       conflicts: [],
       showingConflict: false
     };
@@ -4109,7 +4190,9 @@
     function currentPeerShareUrl() {
       if (!peerState.roomId || !peerState.password) return "";
       const url = new URL(window.location.href);
-      url.hash = `sync=${peerState.roomId}.${peerState.password}`;
+      const token = `${peerState.roomId}.${peerState.password}`;
+      url.searchParams.set("sync", token);
+      url.hash = `sync=${token}`;
       return url.toString();
     }
 
@@ -4138,25 +4221,42 @@
       }
     }
 
+    function getPeerShareStatus() {
+      const sharing = Boolean(peerState.roomId && peerState.password);
+      if (sharing && peerSync.connecting) {
+        return { status: "جاري الاتصال", stateName: "connecting" };
+      }
+      if (sharing && peerSync.failed) {
+        return { status: "فشل الاتصال", stateName: "failed" };
+      }
+      if (sharing && navigator.onLine && peerSync.connectedPeerCount > 0) {
+        return { status: "متصل", stateName: "connected" };
+      }
+      return { status: "غير متصل", stateName: "offline" };
+    }
+
+    function applyPeerShareStatus(el, status, stateName) {
+      if (!el) return;
+      el.dataset.state = stateName;
+      el.title = status;
+      el.setAttribute("aria-label", `المزامنة: ${status}`);
+      const spinner = el.querySelector(".sync-spinner");
+      const text = el.querySelector(".share-status-text");
+      if (spinner) spinner.hidden = stateName !== "connecting";
+      if (text) text.textContent = status;
+    }
+
     function updatePeerShareUI() {
-      const statusEl = document.getElementById("peerShareStatus");
+      const { status, stateName } = getPeerShareStatus();
+      applyPeerShareStatus(document.getElementById("peerShareStatus"), status, stateName);
+      applyPeerShareStatus(document.getElementById("headerPeerSyncBtn"), status, stateName);
+
       const startBtn = document.getElementById("startPeerShareBtn");
       const activeBox = document.getElementById("peerShareActiveBox");
       const linkText = document.getElementById("peerShareLinkText");
-      if (!statusEl || !startBtn || !activeBox || !linkText) return;
+      if (!startBtn || !activeBox || !linkText) return;
 
       const sharing = Boolean(peerState.roomId && peerState.password);
-      let status = "غير متصل";
-      let stateName = "offline";
-      if (sharing && navigator.onLine && peerSync.connectedPeerCount > 0) {
-        status = "متصل";
-        stateName = "connected";
-      } else if (sharing && navigator.onLine) {
-        status = "في انتظار الجهاز الآخر";
-        stateName = "waiting";
-      }
-      statusEl.textContent = status;
-      statusEl.dataset.state = stateName;
       startBtn.hidden = sharing;
       activeBox.hidden = !sharing;
       if (!sharing) return;
@@ -4165,22 +4265,53 @@
       drawPeerShareQr(link);
     }
 
-    function parsePeerHash(hash = window.location.hash) {
-      const raw = String(hash || "").replace(/^#/, "");
-      if (!raw.startsWith("sync=")) return null;
-      const payload = raw.slice(5);
-      const dot = payload.indexOf(".");
-      if (dot <= 0 || dot === payload.length - 1) return null;
-      const roomId = payload.slice(0, dot).trim();
-      const password = payload.slice(dot + 1).trim();
+    function parseSyncPayload(payload) {
+      const raw = String(payload || "").trim();
+      const dot = raw.indexOf(".");
+      if (dot <= 0 || dot === raw.length - 1) return null;
+      const roomId = raw.slice(0, dot).trim();
+      const password = raw.slice(dot + 1).trim();
       if (!roomId || !password) return null;
       return { roomId, password };
     }
 
-    function stripPeerHash() {
-      if (!parsePeerHash()) return;
-      const url = `${window.location.pathname}${window.location.search}`;
-      history.replaceState(null, "", url);
+    function parsePeerHash(hash = window.location.hash) {
+      const raw = String(hash || "").replace(/^#/, "");
+      if (!raw.startsWith("sync=")) return null;
+      return parseSyncPayload(raw.slice(5));
+    }
+
+    function parsePeerShareToken() {
+      try {
+        const fromQuery = parseSyncPayload(new URLSearchParams(window.location.search).get("sync"));
+        if (fromQuery) return fromQuery;
+      } catch {
+        /* ignore */
+      }
+      return parsePeerHash();
+    }
+
+    function stripPeerShareToken() {
+      if (!parsePeerShareToken()) return;
+      const url = new URL(window.location.href);
+      url.searchParams.delete("sync");
+      url.hash = "";
+      history.replaceState(null, "", `${url.pathname}${url.search}`);
+    }
+
+    let consumingPeerShareToken = false;
+
+    async function consumePeerShareToken() {
+      const token = parsePeerShareToken();
+      if (!token || consumingPeerShareToken) return Boolean(token);
+      consumingPeerShareToken = true;
+      try {
+        stripPeerShareToken();
+        await joinPeerShare(token.roomId, token.password);
+        return true;
+      } finally {
+        consumingPeerShareToken = false;
+      }
     }
 
     async function copyPeerShareLink() {
@@ -4440,6 +4571,7 @@
       peerSync.action = null;
       peerSync.connectedPeerCount = 0;
       peerSync.connecting = false;
+      peerSync.roomReady = false;
       if (room) {
         try {
           await room.leave();
@@ -4458,6 +4590,8 @@
       }
 
       peerSync.connecting = true;
+      peerSync.failed = false;
+      peerSync.roomReady = false;
       updatePeerShareUI();
       try {
         const { joinRoom } = await import(TRYSTERO_NOSTR_URL);
@@ -4479,14 +4613,21 @@
           updatePeerShareUI();
         });
         room.onError(() => {
+          if (!peerSync.roomReady) {
+            peerSync.failed = true;
+            leavePeerRoom();
+          }
           updatePeerShareUI();
         });
         peerSync.room = room;
         peerSync.action = action;
         await room.ready;
+        peerSync.roomReady = true;
+        peerSync.failed = false;
         peerSync.connectedPeerCount = Object.keys(room.getPeers() || {}).length;
         if (peerSync.connectedPeerCount > 0) sendPeerHandshake();
       } catch {
+        peerSync.failed = true;
         await leavePeerRoom();
       } finally {
         peerSync.connecting = false;
@@ -4530,16 +4671,14 @@
       persistPeerState();
       peerSync.conflicts = [];
       peerSync.showingConflict = false;
+      peerSync.failed = false;
       closeModal("syncConflictModal");
       updatePeerShareUI();
     }
 
     async function initPeerSync() {
-      const hashed = parsePeerHash();
-      if (hashed) {
-        stripPeerHash();
-        await joinPeerShare(hashed.roomId, hashed.password);
-      } else if (peerState.roomId && peerState.password) {
+      const joined = await consumePeerShareToken();
+      if (!joined && peerState.roomId && peerState.password) {
         queuePeerLocalChanges();
         await connectPeerRoom();
       }
@@ -4577,6 +4716,15 @@
     });
     window.addEventListener("offline", () => {
       updatePeerShareUI();
+    });
+    window.addEventListener("hashchange", () => {
+      consumePeerShareToken();
+    });
+    window.addEventListener("pageshow", () => {
+      consumePeerShareToken();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") consumePeerShareToken();
     });
 
     initTheme();

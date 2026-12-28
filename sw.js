@@ -1,4 +1,4 @@
-const CACHE = "gam3ia-shell-v6";
+const CACHE = "gam3ia-shell-v8";
 const ASSETS = [
   "./",
   "./index.html",

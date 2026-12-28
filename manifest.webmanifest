@@ -8,6 +8,9 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
   "background_color": "#f4f2ff",
   "theme_color": "#5b34fe",
   "icons": [
