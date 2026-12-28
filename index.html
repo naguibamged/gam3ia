@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#5b34fe" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="الجمعيات" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icons/crowdfunding.png" />
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="./icons/crowdfunding.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=10" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icons/crowdfunding.png?v=10" />
+  <link rel="manifest" href="./manifest.webmanifest?v=10" />
+  <link rel="apple-touch-icon" href="./icons/crowdfunding.png?v=10" />
   <title>منظم الجمعيات</title>
   <style>
     :root {
@@ -921,6 +921,76 @@
       image-rendering: pixelated;
     }
 
+    .share-join-box,
+    .share-block {
+      display: grid;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--th-bg);
+    }
+
+    .share-block-title {
+      margin: 0;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .share-code-display {
+      font-size: 1.8rem;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      text-align: center;
+      direction: ltr;
+      padding: 8px 6px;
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+
+    .share-code-input {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-align: center;
+      direction: ltr;
+      text-transform: uppercase;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--input-bg);
+      color: var(--text);
+    }
+
+    .share-scan-error {
+      margin: 0;
+      color: var(--danger);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .share-scan-box {
+      display: grid;
+      gap: 8px;
+    }
+
+    .share-scan-box[hidden],
+    .share-block[hidden],
+    .share-scan-error[hidden] {
+      display: none;
+    }
+
+    .share-scan-box video {
+      width: 100%;
+      max-height: 240px;
+      object-fit: cover;
+      border-radius: 12px;
+      background: #111;
+    }
+
     .sync-conflict-details {
       display: grid;
       gap: 10px;
@@ -972,7 +1042,7 @@
 <body>
   <header>
     <div class="brand-box">
-      <img class="brand-logo" src="./icons/crowdfunding.png" alt="" width="40" height="40" />
+      <img class="brand-logo" src="./icons/crowdfunding.png?v=10" alt="" width="40" height="40" />
       <div>
         <h1>منظم الجمعيات</h1>
         <div class="sub">منظم الجمعيات والادوار وتسجيل الدفع والاستلام</div>
@@ -1274,19 +1344,46 @@
           <span class="share-status-text">غير متصل</span>
         </div>
         <p class="sub" style="margin: 0;">
-          أرسل الرابط عبر واتساب أو اعرض رمز QR. يجب أن يكون التطبيق مفتوحاً على الجهازين في نفس الوقت.
+          شارك الرمز القصير أو الرابط الكامل. يمكن للجهاز الآخر كتابة الرمز أو مسحه داخل التطبيق. يجب أن يكون التطبيق مفتوحاً على الجهازين في نفس الوقت.
         </p>
+        <div class="share-join-box" id="peerShareJoinBox">
+          <label for="peerShareCodeInput">الانضمام برمز المشاركة</label>
+          <input class="share-code-input" type="text" id="peerShareCodeInput" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7M2QP" />
+          <div class="share-actions">
+            <button type="button" class="primary" id="joinPeerShareBtn">اتصال</button>
+            <button type="button" id="scanPeerShareBtn">مسح الرمز</button>
+          </div>
+          <p class="share-scan-error" id="peerShareScanError" hidden></p>
+          <div class="share-scan-box" id="peerShareScanBox" hidden>
+            <video id="peerShareScanVideo" playsinline muted autoplay></video>
+            <button type="button" id="cancelPeerShareScanBtn">إلغاء المسح</button>
+          </div>
+        </div>
         <button type="button" class="primary" id="startPeerShareBtn">مشاركة مع جهاز آخر</button>
         <div id="peerShareActiveBox" hidden>
-          <div class="share-link-box" id="peerShareLinkText"></div>
-          <div class="share-actions" style="margin-top: 8px;">
-            <button type="button" id="copyPeerShareLinkBtn">نسخ الرابط</button>
-            <button type="button" class="primary" id="whatsappPeerShareBtn">إرسال عبر واتساب</button>
+          <div class="share-block" id="peerShareCodeBlock">
+            <p class="share-block-title">رمز المشاركة</p>
+            <div class="share-code-display" id="peerShareCodeText"></div>
+            <div class="share-actions">
+              <button type="button" id="copyPeerShareCodeBtn">نسخ الرمز</button>
+              <button type="button" class="primary" id="whatsappPeerShareCodeBtn">إرسال عبر واتساب</button>
+            </div>
+            <div class="share-qr-wrap">
+              <canvas id="peerShareCodeQrCanvas" width="220" height="220" aria-label="رمز QR لرمز المشاركة"></canvas>
+            </div>
           </div>
-          <div class="share-qr-wrap" style="margin-top: 10px;">
-            <canvas id="peerShareQrCanvas" width="220" height="220" aria-label="رمز QR لرابط المشاركة"></canvas>
+          <div class="share-block">
+            <p class="share-block-title">الرابط الكامل</p>
+            <div class="share-link-box" id="peerShareLinkText"></div>
+            <div class="share-actions">
+              <button type="button" id="copyPeerShareLinkBtn">نسخ الرابط</button>
+              <button type="button" class="primary" id="whatsappPeerShareBtn">إرسال عبر واتساب</button>
+            </div>
+            <div class="share-qr-wrap">
+              <canvas id="peerShareQrCanvas" width="220" height="220" aria-label="رمز QR لرابط المشاركة"></canvas>
+            </div>
           </div>
-          <button type="button" class="danger" id="stopPeerShareBtn" style="width: 100%; margin-top: 10px;">قطع المشاركة</button>
+          <button type="button" class="danger" id="stopPeerShareBtn" style="width: 100%;">قطع المشاركة</button>
         </div>
       </div>
       <div style="margin-top: 14px;">
@@ -1410,7 +1507,8 @@
     </div>
   </div>
 
-  <script src="./qrcode.js"></script>
+  <script src="./qrcode.js?v=10"></script>
+  <script src="./jsQR.js?v=10"></script>
   <script>
     const STORAGE_KEY = "gam3ia_periods_ar_v20";
     const LEGACY_KEYS = ["gam3ia_periods_ar_v19", "gam3ia_periods_ar_v18", "gam3ia_periods_ar_v17"];
@@ -1613,6 +1711,7 @@
       if (id === "partialAmountModal") pendingPartialAction = null;
       if (id === "swapMemberModal") activeSwapSourceId = null;
       if (id === "editPersonModal") activeEditPersonId = null;
+      if (id === "peerShareModal") stopPeerShareScan();
     }
 
     function applyTheme(theme) {
@@ -3806,10 +3905,33 @@
       localStorage.setItem(PEER_SYNC_KEY, JSON.stringify(peerState));
     }
 
-    function randomPeerSecret() {
-      const bytes = new Uint8Array(16);
+    const SHARE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    function randomShareCode() {
+      const bytes = new Uint8Array(6);
       crypto.getRandomValues(bytes);
-      return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+      return Array.from(bytes, b => SHARE_CODE_ALPHABET[b % SHARE_CODE_ALPHABET.length]).join("");
+    }
+
+    function isShortShareCode(value) {
+      return /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(String(value || "").toUpperCase());
+    }
+
+    function normalizeShareCode(value) {
+      const compact = String(value || "").toUpperCase().replace(/[\s-]/g, "");
+      return isShortShareCode(compact) ? compact : "";
+    }
+
+    function formatShareCode(value) {
+      const code = normalizeShareCode(value);
+      return code ? `${code.slice(0, 3)} ${code.slice(3)}` : "";
+    }
+
+    function currentShortShareCode() {
+      if (peerState.roomId && peerState.roomId === peerState.password && isShortShareCode(peerState.roomId)) {
+        return peerState.roomId.toUpperCase();
+      }
+      return "";
     }
 
     function stableStringify(value) {
@@ -4187,20 +4309,27 @@
       return "سجل مشترك";
     }
 
-    function currentPeerShareUrl() {
+    function currentPeerShareToken() {
       if (!peerState.roomId || !peerState.password) return "";
+      const shortCode = currentShortShareCode();
+      if (shortCode) return shortCode;
+      return `${peerState.roomId}.${peerState.password}`;
+    }
+
+    function currentPeerShareUrl() {
+      const token = currentPeerShareToken();
+      if (!token) return "";
       const url = new URL(window.location.href);
-      const token = `${peerState.roomId}.${peerState.password}`;
       url.searchParams.set("sync", token);
       url.hash = `sync=${token}`;
       return url.toString();
     }
 
-    function drawPeerShareQr(link) {
-      const canvas = document.getElementById("peerShareQrCanvas");
-      if (!canvas || !link || typeof qrcode !== "function") return;
+    function drawPeerShareQr(canvasId, value) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas || !value || typeof qrcode !== "function") return;
       const qr = qrcode(0, "M");
-      qr.addData(link);
+      qr.addData(value);
       qr.make();
       const modules = qr.getModuleCount();
       const margin = 4;
@@ -4254,25 +4383,66 @@
       const startBtn = document.getElementById("startPeerShareBtn");
       const activeBox = document.getElementById("peerShareActiveBox");
       const linkText = document.getElementById("peerShareLinkText");
+      const codeBlock = document.getElementById("peerShareCodeBlock");
+      const codeText = document.getElementById("peerShareCodeText");
       if (!startBtn || !activeBox || !linkText) return;
 
       const sharing = Boolean(peerState.roomId && peerState.password);
       startBtn.hidden = sharing;
       activeBox.hidden = !sharing;
       if (!sharing) return;
+      const shortCode = currentShortShareCode();
+      if (codeBlock) codeBlock.hidden = !shortCode;
+      if (shortCode && codeText) {
+        codeText.textContent = formatShareCode(shortCode);
+        drawPeerShareQr("peerShareCodeQrCanvas", shortCode);
+      }
       const link = currentPeerShareUrl();
       linkText.textContent = link;
-      drawPeerShareQr(link);
+      drawPeerShareQr("peerShareQrCanvas", link);
     }
 
     function parseSyncPayload(payload) {
-      const raw = String(payload || "").trim();
+      let raw = String(payload || "").trim();
+      if (!raw) return null;
+      try {
+        raw = decodeURIComponent(raw).trim();
+      } catch {
+        raw = String(payload || "").trim();
+      }
       const dot = raw.indexOf(".");
-      if (dot <= 0 || dot === raw.length - 1) return null;
-      const roomId = raw.slice(0, dot).trim();
-      const password = raw.slice(dot + 1).trim();
-      if (!roomId || !password) return null;
-      return { roomId, password };
+      if (dot > 0 && dot < raw.length - 1) {
+        const roomId = raw.slice(0, dot).trim();
+        const password = raw.slice(dot + 1).trim();
+        if (!roomId || !password) return null;
+        return { roomId, password };
+      }
+      const code = normalizeShareCode(raw);
+      if (!code) return null;
+      return { roomId: code, password: code };
+    }
+
+    function parseShareJoinInput(value) {
+      const raw = String(value || "").trim();
+      if (!raw) return null;
+      try {
+        const url = new URL(raw);
+        const fromQuery = parseSyncPayload(url.searchParams.get("sync"));
+        if (fromQuery) return fromQuery;
+        const hash = String(url.hash || "").replace(/^#/, "");
+        if (hash.startsWith("sync=")) {
+          const fromHash = parseSyncPayload(hash.slice(5));
+          if (fromHash) return fromHash;
+        }
+      } catch {
+        /* not a full URL */
+      }
+      const tokenMatch = raw.match(/[?&#]sync=([^&#]+)/i);
+      if (tokenMatch) {
+        const fromToken = parseSyncPayload(tokenMatch[1]);
+        if (fromToken) return fromToken;
+      }
+      return parseSyncPayload(raw);
     }
 
     function parsePeerHash(hash = window.location.hash) {
@@ -4325,6 +4495,17 @@
       }
     }
 
+    async function copyPeerShareCode() {
+      const code = currentShortShareCode();
+      if (!code) return;
+      try {
+        await navigator.clipboard.writeText(code);
+        showNoticeModal("تم النسخ", "تم نسخ رمز المشاركة.");
+      } catch {
+        window.prompt("انسخ الرمز:", formatShareCode(code));
+      }
+    }
+
     async function sharePeerLinkOnWhatsApp() {
       const link = currentPeerShareUrl();
       if (!link) return;
@@ -4341,6 +4522,175 @@
         }
       }
       await copyPeerShareLink();
+    }
+
+    async function sharePeerCodeOnWhatsApp() {
+      const code = currentShortShareCode();
+      if (!code) return;
+      const text = `رمز المشاركة: ${formatShareCode(code)}`;
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: "مشاركة منظم الجمعيات",
+            text
+          });
+          return;
+        } catch (error) {
+          if (error && error.name === "AbortError") return;
+        }
+      }
+      await copyPeerShareCode();
+    }
+
+    function setPeerShareScanError(message) {
+      const errorEl = document.getElementById("peerShareScanError");
+      if (!errorEl) return;
+      errorEl.hidden = !message;
+      errorEl.textContent = message || "";
+    }
+
+    let peerShareScanStream = null;
+    let peerShareScanTimer = 0;
+    let peerShareScanActive = false;
+    let peerShareBarcodeDetector = null;
+
+    function stopPeerShareScan() {
+      peerShareScanActive = false;
+      if (peerShareScanTimer) {
+        window.clearTimeout(peerShareScanTimer);
+        peerShareScanTimer = 0;
+      }
+      if (peerShareScanStream) {
+        peerShareScanStream.getTracks().forEach(track => track.stop());
+        peerShareScanStream = null;
+      }
+      const video = document.getElementById("peerShareScanVideo");
+      if (video) video.srcObject = null;
+      const scanBox = document.getElementById("peerShareScanBox");
+      if (scanBox) scanBox.hidden = true;
+    }
+
+    async function getPeerShareBarcodeDetector() {
+      if (peerShareBarcodeDetector) return peerShareBarcodeDetector;
+      if (!("BarcodeDetector" in window)) return null;
+      try {
+        const formats = typeof BarcodeDetector.getSupportedFormats === "function"
+          ? await BarcodeDetector.getSupportedFormats()
+          : ["qr_code"];
+        if (!formats.includes("qr_code")) return null;
+        peerShareBarcodeDetector = new BarcodeDetector({ formats: ["qr_code"] });
+        return peerShareBarcodeDetector;
+      } catch {
+        return null;
+      }
+    }
+
+    function decodePeerShareQrWithJsQr(video) {
+      if (typeof jsQR !== "function" || !video.videoWidth || !video.videoHeight) return "";
+      const canvas = decodePeerShareQrWithJsQr.canvas || (decodePeerShareQrWithJsQr.canvas = document.createElement("canvas"));
+      const width = video.videoWidth;
+      const height = video.videoHeight;
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(video, 0, 0, width, height);
+      const image = ctx.getImageData(0, 0, width, height);
+      const result = jsQR(image.data, image.width, image.height, { inversionAttempts: "dontInvert" });
+      return result && result.data ? String(result.data) : "";
+    }
+
+    async function readPeerShareScanFrame(video) {
+      const detector = await getPeerShareBarcodeDetector();
+      if (detector) {
+        try {
+          const barcodes = await detector.detect(video);
+          const match = (barcodes || []).find(item => item && item.rawValue);
+          if (match) return String(match.rawValue);
+        } catch {
+          peerShareBarcodeDetector = null;
+        }
+      }
+      return decodePeerShareQrWithJsQr(video);
+    }
+
+    async function handlePeerShareScanValue(rawValue) {
+      const token = parseShareJoinInput(rawValue);
+      if (!token) return false;
+      stopPeerShareScan();
+      setPeerShareScanError("");
+      const input = document.getElementById("peerShareCodeInput");
+      if (input) input.value = currentShortShareCodeFromToken(token);
+      await joinPeerShare(token.roomId, token.password);
+      return true;
+    }
+
+    function currentShortShareCodeFromToken(token) {
+      if (token && token.roomId === token.password && isShortShareCode(token.roomId)) {
+        return token.roomId.toUpperCase();
+      }
+      return token ? `${token.roomId}.${token.password}` : "";
+    }
+
+    async function tickPeerShareScan() {
+      if (!peerShareScanActive) return;
+      const video = document.getElementById("peerShareScanVideo");
+      if (video && video.readyState >= 2) {
+        try {
+          const value = await readPeerShareScanFrame(video);
+          if (value && await handlePeerShareScanValue(value)) return;
+        } catch {
+          /* keep scanning */
+        }
+      }
+      if (!peerShareScanActive) return;
+      peerShareScanTimer = window.setTimeout(() => {
+        tickPeerShareScan();
+      }, 180);
+    }
+
+    async function startPeerShareScan() {
+      stopPeerShareScan();
+      setPeerShareScanError("");
+      const video = document.getElementById("peerShareScanVideo");
+      const scanBox = document.getElementById("peerShareScanBox");
+      if (!video || !scanBox) return;
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+        setPeerShareScanError("تعذر فتح الكاميرا. يمكنك كتابة رمز المشاركة يدوياً.");
+        return;
+      }
+      try {
+        peerShareScanStream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: "environment" } }
+        });
+      } catch (error) {
+        const denied = error && (error.name === "NotAllowedError" || error.name === "PermissionDeniedError");
+        setPeerShareScanError(denied
+          ? "تم رفض إذن الكاميرا. يمكنك كتابة رمز المشاركة يدوياً."
+          : "تعذر فتح الكاميرا. يمكنك كتابة رمز المشاركة يدوياً.");
+        return;
+      }
+      video.srcObject = peerShareScanStream;
+      video.setAttribute("playsinline", "");
+      video.muted = true;
+      scanBox.hidden = false;
+      peerShareScanActive = true;
+      video.play().catch(() => {
+        /* autoplay may still start after metadata */
+      });
+      tickPeerShareScan();
+    }
+
+    async function joinPeerShareFromInput() {
+      const input = document.getElementById("peerShareCodeInput");
+      const token = parseShareJoinInput(input ? input.value : "");
+      if (!token) {
+        showNoticeModal("رمز غير صالح", "أدخل رمز المشاركة المكوّن من 6 أحرف، أو الصق رابط المشاركة.");
+        return;
+      }
+      stopPeerShareScan();
+      setPeerShareScanError("");
+      await joinPeerShare(token.roomId, token.password);
     }
 
     function collectPeerRecordsForSend() {
@@ -4637,8 +4987,9 @@
 
     async function startPeerShare() {
       if (!peerState.roomId || !peerState.password) {
-        peerState.roomId = randomPeerSecret();
-        peerState.password = randomPeerSecret();
+        const shareCode = randomShareCode();
+        peerState.roomId = shareCode;
+        peerState.password = shareCode;
         peerState.snapshot = {};
         peerState.versions = {};
         peerState.outbox = {};
@@ -4687,6 +5038,28 @@
 
     document.getElementById("startPeerShareBtn").addEventListener("click", () => {
       startPeerShare();
+    });
+    document.getElementById("joinPeerShareBtn").addEventListener("click", () => {
+      joinPeerShareFromInput();
+    });
+    document.getElementById("peerShareCodeInput").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        joinPeerShareFromInput();
+      }
+    });
+    document.getElementById("scanPeerShareBtn").addEventListener("click", () => {
+      startPeerShareScan();
+    });
+    document.getElementById("cancelPeerShareScanBtn").addEventListener("click", () => {
+      stopPeerShareScan();
+      setPeerShareScanError("");
+    });
+    document.getElementById("copyPeerShareCodeBtn").addEventListener("click", () => {
+      copyPeerShareCode();
+    });
+    document.getElementById("whatsappPeerShareCodeBtn").addEventListener("click", () => {
+      sharePeerCodeOnWhatsApp();
     });
     document.getElementById("copyPeerShareLinkBtn").addEventListener("click", () => {
       copyPeerShareLink();
@@ -4751,10 +5124,14 @@
     }
 
     let reloadOnControllerChange = false;
+    let refreshingAfterUpdate = false;
+    const hadServiceWorkerController = "serviceWorker" in navigator && Boolean(navigator.serviceWorker.controller);
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (!reloadOnControllerChange) return;
+        if (refreshingAfterUpdate) return;
+        if (!hadServiceWorkerController && !reloadOnControllerChange) return;
+        refreshingAfterUpdate = true;
         window.location.reload();
       });
 
@@ -4767,7 +5144,8 @@
       });
 
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").then((registration) => {
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((registration) => {
+          registration.update().catch(() => {});
           if (registration.waiting && navigator.serviceWorker.controller) {
             showUpdateBanner(registration);
           }

@@ -1,11 +1,17 @@
-const CACHE = "gam3ia-shell-v8";
+const CACHE = "gam3ia-shell-v10";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
+  "./manifest.webmanifest?v=10",
   "./qrcode.js",
+  "./qrcode.js?v=10",
+  "./jsQR.js",
+  "./jsQR.js?v=10",
   "./icons/icon-192.png",
-  "./icons/crowdfunding.png"
+  "./icons/icon-192.png?v=10",
+  "./icons/crowdfunding.png",
+  "./icons/crowdfunding.png?v=10"
 ];
 
 self.addEventListener("install", (event) => {
@@ -13,6 +19,7 @@ self.addEventListener("install", (event) => {
     (async () => {
       const cache = await caches.open(CACHE);
       await cache.addAll(ASSETS);
+      await self.skipWaiting();
       if (!self.registration.active) return;
       const clients = await self.clients.matchAll({
         type: "window",
@@ -50,7 +57,7 @@ function isNavigation(request, url) {
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   try {
-    const response = await fetch(request);
+    const response = await fetch(request, { cache: "reload" });
     if (response && response.ok) {
       await cache.put(request, response.clone());
       await cache.put("./index.html", response.clone());
@@ -68,9 +75,9 @@ async function networkFirst(request) {
 
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(request);
+  const cached = await cache.match(request, { ignoreSearch: true });
   if (cached) return cached;
-  const response = await fetch(request);
+  const response = await fetch(request, { cache: "reload" });
   if (response && response.ok) {
     await cache.put(request, response.clone());
   }
