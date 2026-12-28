@@ -1783,6 +1783,33 @@
       return d.toLocaleDateString("ar-EG", { year: "numeric", month: "short", day: "numeric" });
     }
 
+    function startOfLocalDay(date) {
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    }
+
+    function getCurrentPeriodForDate(g, today = new Date()) {
+      const totalPlaces = Math.max(1, Number(g?.totalPlaces || 1));
+      const todayDay = startOfLocalDay(today instanceof Date ? today : new Date());
+      if (Number.isNaN(todayDay.getTime())) return 1;
+
+      for (let p = 1; p <= totalPlaces; p++) {
+        const due = addPeriodOffset(g.startDate, p, g.periodUnit);
+        if (!due) return 1;
+        if (todayDay.getTime() <= startOfLocalDay(due).getTime()) return p;
+      }
+      return totalPlaces;
+    }
+
+    function applyCalendarActivePeriod(g) {
+      if (!g) return;
+      g.activePeriod = getCurrentPeriodForDate(g);
+    }
+
+    function applyCalendarActivePeriods() {
+      if (!Array.isArray(state.gam3iat)) return;
+      state.gam3iat.forEach(applyCalendarActivePeriod);
+    }
+
     function formatTime(isoStr) {
       if (!isoStr) return "—";
       const d = new Date(isoStr);
@@ -3089,6 +3116,7 @@
     function applyGam3iaBackup(backup) {
       const { skipped, idMap } = mergeImportedPeople(Array.isArray(backup.people) ? backup.people : []);
       const built = buildGam3iaFromBackup(backup.gam3ia, idMap);
+      applyCalendarActivePeriod(built);
       const idx = state.gam3iat.findIndex(item => item.id === built.id);
       if (idx >= 0) state.gam3iat[idx] = built;
       else state.gam3iat.push(built);
@@ -3685,6 +3713,7 @@
       const startDate = document.getElementById("newGam3iaStartInput").value || new Date().toISOString().slice(0, 10);
 
       const newG = createGam3ia(name, amount, places, unit, startDate, []);
+      applyCalendarActivePeriod(newG);
       state.gam3iat.push(newG);
       state.activeGam3iaId = newG.id;
       saveState();
@@ -3767,12 +3796,22 @@
         return;
       }
 
+      const prevStartDate = g.startDate;
+      const prevPeriodUnit = g.periodUnit;
+      const prevTotalPlaces = Number(g.totalPlaces || 1);
       g.title = document.getElementById("titleInput").value.trim() || "جمعية جديدة";
       g.amountPerPeriod = nextAmount;
       g.totalPlaces = nextPlaces;
       g.periodUnit = document.getElementById("periodUnitInput").value;
       g.startDate = document.getElementById("startDateInput").value;
       applySettingsDraftToActiveGam3ia(g);
+      if (
+        g.startDate !== prevStartDate ||
+        g.periodUnit !== prevPeriodUnit ||
+        Number(g.totalPlaces || 1) !== prevTotalPlaces
+      ) {
+        applyCalendarActivePeriod(g);
+      }
       saveState();
       closeModal("gam3iaSettingsModal");
       render();
@@ -4098,6 +4137,7 @@
             payments: {},
             receipts: {}
           };
+          applyCalendarActivePeriod(g);
           state.gam3iat.push(g);
           if (!state.activeGam3iaId) state.activeGam3iaId = gam3iaId;
         } else {
@@ -5490,11 +5530,18 @@
     });
     window.addEventListener("pageshow", () => {
       consumePeerShareToken();
+      applyCalendarActivePeriods();
+      render();
     });
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") consumePeerShareToken();
+      if (document.visibilityState === "visible") {
+        consumePeerShareToken();
+        applyCalendarActivePeriods();
+        render();
+      }
     });
 
+    applyCalendarActivePeriods();
     initTheme();
     render();
     initPeerSync();
